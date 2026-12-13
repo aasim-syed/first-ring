@@ -19,7 +19,8 @@ export async function POST(req: Request) {
   }
 
   const shiftId = crypto.randomUUID();
-  const scenarioIds = shuffledScenarioIds();
+  // Calls per shift (set SHIFT_CALLS=1 while testing to save trial minutes).
+  const scenarioIds = shuffledScenarioIds().slice(0, Math.max(1, Number(process.env.SHIFT_CALLS || 3)));
   await createShift(shiftId, phone, scenarioIds);
 
   const callId = crypto.randomUUID();

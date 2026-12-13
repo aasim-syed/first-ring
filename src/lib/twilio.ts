@@ -48,7 +48,8 @@ export async function placeCall(to: string, callId: string) {
     url: `${env.baseUrl}/api/voice?callId=${callId}`,
     statusCallback: `${env.baseUrl}/api/twilio/status?callId=${callId}`,
     statusCallbackEvent: ["completed"],
-    timeLimit: 290,
+    // Hard cap on call length (seconds). Lower it while testing to save minutes.
+    timeLimit: Number(process.env.MAX_CALL_SECONDS || 290),
   });
 }
 

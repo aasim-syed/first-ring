@@ -2,9 +2,19 @@ import { neon } from "@neondatabase/serverless";
 import { env } from "./env";
 import type { CallState } from "./engine";
 
-let _sql: ReturnType<typeof neon> | null = null;
-export function sql() {
-  if (!_sql) _sql = neon(env.databaseUrl);
+type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
+let _sql: Sql | null = null;
+
+/** Neon tagged-template query. Errors are scrubbed so the password never lands in logs. */
+export function sql(): Sql {
+  if (!_sql) {
+    const raw = neon(env.databaseUrl);
+    _sql = (strings, ...values) =>
+      Promise.resolve(raw(strings, ...values)).catch((e: unknown) => {
+        const msg = e instanceof Error ? e.message : String(e);
+        throw new Error("DB: " + msg.replace(/postgres(ql)?:\/\/[^\s"']+/gi, "postgresql://***"));
+      });
+  }
   return _sql;
 }
 

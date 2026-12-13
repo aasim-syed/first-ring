@@ -5,7 +5,8 @@ import { jsonChat, streamChat, type ChatMessage } from "./groq";
 import { getScenario, type Scenario } from "./scenarios";
 import { rankFor } from "./rank";
 
-export const MAX_CALL_SEC = 255; // Vercel Hobby functions cap at 300s; wrap up before that.
+// Vercel Hobby caps functions at 300s; wrap up before that (or before MAX_CALL_SECONDS).
+export const MAX_CALL_SEC = Math.min(255, Number(process.env.MAX_CALL_SECONDS || 290) - 25);
 
 export type Tone = "calm" | "neutral" | "rushed" | "harsh" | "empathetic";
 
