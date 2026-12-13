@@ -10,7 +10,8 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/migrate.ts",
     "dev:relay": "tsx --env-file-if-exists=.env.local scripts/dev-relay.ts",
     "check": "tsx --env-file-if-exists=.env.local scripts/check.ts",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "sim": "tsx --env-file-if-exists=.env.local scripts/sim.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

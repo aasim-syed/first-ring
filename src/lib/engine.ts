@@ -137,10 +137,12 @@ function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan {
     }
   }
 
+  // A calm, clear question lowers panic BEFORE the caller tries to answer it.
+  const panicNow = Math.max(0, Math.min(100, state.panic + Math.min(0, delta)));
   for (const id of a.asked) {
     const f = s.facts.find((f) => f.id === id)!;
     if (state.revealed.includes(id)) continue;
-    if (state.panic > (f.maxPanic ?? 100)) plan.blocked.push(id);
+    if (panicNow > (f.maxPanic ?? 100)) plan.blocked.push(id);
     else reveal(id);
   }
 
@@ -191,19 +193,19 @@ function buildMessages(s: Scenario, state: CallState, plan: TurnPlan): ChatMessa
     "- 1 or 2 short spoken sentences. Never more than 30 words.",
     "- Natural speech: contractions, 'um', trailing off with '...'. No stage directions, no asterisks, no emojis, no quotes.",
     "- Never say you are an AI or that this is a simulation. Stay fully in character.",
-    "- Only state facts listed below. If asked something not listed, say you don't know or aren't sure. NEVER invent addresses or details.",
+    "- Only state facts listed below. NEVER say any street name, house number, place or detail that is not written below. If asked something not listed, say you don't know or aren't sure.",
     `- Current emotional state (panic ${state.panic}/100): ${panicStyle(state.panic)}`,
   ];
 
   if (state.turnCount === 0) lines.push("", `This is your FIRST line. Start with something like: "${s.caller.opening}"`);
   if (known.length) lines.push("", "Things you've already told the dispatcher (you can repeat them if asked):", ...known.map((f) => `- ${f.label}: ${f.value}`));
   if (now.length) lines.push("", "The dispatcher just asked about this. ANSWER IT now, in your own panicked words:", ...now.map((f) => `- ${f.label}: ${f.value}`));
-  if (blocked.length) lines.push("", `The dispatcher asked about ${blocked.map((f) => f.label).join(", ")} but you are too panicked to answer it clearly. Stumble, ramble, or beg them to just send help.`);
+  if (blocked.length) lines.push("", "The dispatcher asked about the items below, but you are too panicked to get the answer out. Say ONLY the first one or two words of the true answer, then lose it and beg for help. Never say any other address or detail:", ...blocked.map((f) => `- ${f.label}: true answer is "${f.value}"`));
   if (given.length) lines.push("", "The dispatcher just gave you an instruction. Do it and say so:", ...given.map((i) => `- ${i.reaction}`));
   if (plan.events.length) lines.push("", "SOMETHING JUST HAPPENED, react to it out loud:", ...plan.events.map((e) => `- ${e}`));
   if (state.wrapUp) lines.push("", `Help is arriving. Say something like: "${s.closing}"`);
 
-  return [{ role: "system", content: lines.join("\n") }, ...state.history.slice(-12)];
+  return [{ role: "system", content: lines.join("\n") }, ...state.history.slice(-8)];
 }
 
 /** Clean up text for speech (strip markdown/stage directions). */
@@ -324,7 +326,7 @@ export async function coachNotes(state: CallState, score: number) {
           content: `Scenario: ${s.incident} (${s.caller.name}). Score ${score}/100. Missed key facts: ${missed.join(", ") || "none"}. Instructions not given: ${missedInst.join(", ") || "none"}.\n\nTranscript:\n${transcript}`,
         },
       ],
-      { model: process.env.GROQ_CALLER_MODEL || "llama-3.3-70b-versatile", maxTokens: 220 },
+      { model: process.env.GROQ_CALLER_MODEL || "qwen/qwen3.8-27b", maxTokens: 220 },
     );
   } catch {
     return {

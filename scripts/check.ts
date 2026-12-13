@@ -16,7 +16,7 @@ async function main() {
     if (!r.ok) bad(`Groq: HTTP ${r.status}`);
     else {
       const ids: string[] = (await r.json()).data.map((m: { id: string }) => m.id);
-      const want = [process.env.GROQ_CALLER_MODEL || "llama-3.3-70b-versatile", process.env.GROQ_FAST_MODEL || "llama-3.1-8b-instant"];
+      const want = [process.env.GROQ_CALLER_MODEL || "qwen/qwen3.8-27b", process.env.GROQ_FAST_MODEL || "qwen/qwen3.8-27b"];
       for (const w of want) {
         if (ids.includes(w)) ok(`Groq model ${w}`);
         else bad(`Groq model ${w}`);

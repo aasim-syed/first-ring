@@ -87,7 +87,7 @@ export const SCENARIOS: Scenario[] = [
       { id: "f_door", field: "hazard", label: "Access", value: "the front door is locked, and there's a buzzer downstairs", askCue: "is the door unlocked / can responders get in / access", critical: true },
     ],
     instructions: [
-      { id: "i_floor", label: "Flat on her back", cue: "tell him to put her flat on her back on the floor", reaction: "Frank rolls Rosa onto her back, grunting, says he did it." },
+      { id: "i_floor", label: "Flat on her back", cue: "tell him to put her flat on her back on the floor", reaction: "Frank says he got her flat on her back." },
       { id: "i_cpr", label: "Chest compressions", cue: "tell him to push hard and fast in the center of the chest / start CPR / compressions", reaction: "Frank starts compressions and counts out loud, breathless: one, two, three, four..." },
       { id: "i_door", label: "Unlock the door", cue: "tell him to unlock the door or have someone let responders in", reaction: "Frank says his neighbor is going to go unlock it." },
     ],

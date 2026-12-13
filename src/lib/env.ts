@@ -16,11 +16,11 @@ export const env = {
   },
   /** Model that plays the caller (quality matters). */
   get callerModel() {
-    return process.env.GROQ_CALLER_MODEL || "llama-3.3-70b-versatile";
+    return process.env.GROQ_CALLER_MODEL || "qwen/qwen3.8-27b";
   },
   /** Small fast model for analysing the dispatcher's words (latency matters). */
   get fastModel() {
-    return process.env.GROQ_FAST_MODEL || "llama-3.1-8b-instant";
+    return process.env.GROQ_FAST_MODEL || "qwen/qwen3.8-27b";
   },
   get twilioSid() {
     return req("TWILIO_ACCOUNT_SID");

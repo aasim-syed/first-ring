@@ -4,27 +4,48 @@ export type ChatMessage = { role: "system" | "user" | "assistant"; content: stri
 
 const URL = "https://api.groq.com/openai/v1/chat/completions";
 
+// Groq's free tier rate-limits PER MODEL (~7k input tokens/min). When the
+// primary model is busy (429) or down (5xx), fall through to the next one.
+const FALLBACKS = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+
+function chain(primary: string) {
+  return [primary, ...FALLBACKS.filter((m) => m !== primary)];
+}
+
+/** Turn off / minimise "thinking" for low latency. */
+function effort(model: string) {
+  return model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : { reasoning_effort: "none" };
+}
+
+async function post(body: Record<string, unknown>, primary: string, signal?: AbortSignal) {
+  let lastErr = "";
+  for (const model of chain(primary)) {
+    const res = await fetch(URL, {
+      method: "POST",
+      signal,
+      headers: { Authorization: `Bearer ${env.groqKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, model, ...effort(model) }),
+    });
+    if (res.ok) return res;
+    lastErr = `Groq ${res.status} (${model}): ${await res.text().catch(() => "")}`;
+    if (res.status !== 429 && res.status < 500) break; // real error: don't mask it
+    console.warn(`groq: ${model} returned ${res.status}, trying next model`);
+  }
+  throw new Error(lastErr);
+}
+
 /** Streams a chat completion from Groq, calling onToken for each text delta. Returns full text. */
 export async function streamChat(
   messages: ChatMessage[],
   onToken: (t: string) => void,
   opts: { model?: string; maxTokens?: number; temperature?: number; signal?: AbortSignal } = {},
 ): Promise<string> {
-  const res = await fetch(URL, {
-    method: "POST",
-    signal: opts.signal,
-    headers: { Authorization: `Bearer ${env.groqKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: opts.model ?? env.callerModel,
-      messages,
-      stream: true,
-      max_tokens: opts.maxTokens ?? 120,
-      temperature: opts.temperature ?? 0.8,
-    }),
-  });
-  if (!res.ok || !res.body) {
-    throw new Error(`Groq ${res.status}: ${await res.text().catch(() => "")}`);
-  }
+  const res = await post(
+    { messages, stream: true, max_tokens: opts.maxTokens ?? 160, temperature: opts.temperature ?? 0.8 },
+    opts.model ?? env.callerModel,
+    opts.signal,
+  );
+  if (!res.body) throw new Error("Groq: empty stream");
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
@@ -42,6 +63,7 @@ export async function streamChat(
       const data = trimmed.slice(5).trim();
       if (data === "[DONE]") return full;
       try {
+        // Only `content` is spoken; reasoning (if any) arrives in a separate field.
         const delta: string | undefined = JSON.parse(data).choices?.[0]?.delta?.content;
         if (delta) {
           full += delta;
@@ -60,18 +82,10 @@ export async function jsonChat<T>(
   messages: ChatMessage[],
   opts: { model?: string; maxTokens?: number } = {},
 ): Promise<T> {
-  const res = await fetch(URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.groqKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: opts.model ?? env.fastModel,
-      messages,
-      temperature: 0,
-      max_tokens: opts.maxTokens ?? 200,
-      response_format: { type: "json_object" },
-    }),
-  });
-  if (!res.ok) throw new Error(`Groq ${res.status}: ${await res.text().catch(() => "")}`);
+  const res = await post(
+    { messages, temperature: 0, max_tokens: opts.maxTokens ?? 300, response_format: { type: "json_object" } },
+    opts.model ?? env.fastModel,
+  );
   const body = await res.json();
   return JSON.parse(body.choices[0].message.content) as T;
 }
