@@ -33,24 +33,24 @@
 <text x="136" y="235" font-size="16" font-weight="700" fill="#232F3E">Phone call</text>
 <text x="136" y="256" font-size="13" fill="#5A6B7B">Trainee / judge</text>
 <text x="136" y="277" font-size="13" fill="#5A6B7B">dials or gets rung</text>
-<rect x="56" y="390" width="208" height="120" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
-<rect x="72" y="426" width="48" height="48" rx="9" fill="#2E73B8"/>
-<g transform="translate(96 450)"><rect x="-13" y="-10" width="26" height="20" rx="3" fill="none" stroke="#fff" stroke-width="2.2"/><line x1="-13" y1="-4" x2="13" y2="-4" stroke="#fff" stroke-width="2"/><circle cx="-9" cy="-7" r="1.2" fill="#fff"/><circle cx="-5" cy="-7" r="1.2" fill="#fff"/></g>
-<text x="136" y="435" font-size="16" font-weight="700" fill="#232F3E">Browser call</text>
-<text x="136" y="456" font-size="13" fill="#5A6B7B">Voice JS SDK</text>
-<text x="136" y="477" font-size="13" fill="#5A6B7B">laptop mic</text>
+<rect x="56" y="495" width="208" height="120" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="72" y="531" width="48" height="48" rx="9" fill="#2E73B8"/>
+<g transform="translate(96 555)"><rect x="-13" y="-10" width="26" height="20" rx="3" fill="none" stroke="#fff" stroke-width="2.2"/><line x1="-13" y1="-4" x2="13" y2="-4" stroke="#fff" stroke-width="2"/><circle cx="-9" cy="-7" r="1.2" fill="#fff"/><circle cx="-5" cy="-7" r="1.2" fill="#fff"/></g>
+<text x="136" y="540" font-size="16" font-weight="700" fill="#232F3E">Browser call</text>
+<text x="136" y="561" font-size="13" fill="#5A6B7B">Voice JS SDK</text>
+<text x="136" y="582" font-size="13" fill="#5A6B7B">laptop mic</text>
 <rect x="56" y="760" width="208" height="120" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
 <rect x="72" y="796" width="48" height="48" rx="9" fill="#2E73B8"/>
 <g transform="translate(96 820)"><circle cx="0" cy="-5" r="5" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M-10 12c0-6 4.5-9 10-9s10 3 10 9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></g>
 <text x="136" y="805" font-size="16" font-weight="700" fill="#232F3E">Dispatch board</text>
 <text x="136" y="826" font-size="13" fill="#5A6B7B">live view while</text>
 <text x="136" y="847" font-size="13" fill="#5A6B7B">you talk</text>
-<rect x="340" y="170" width="360" height="150" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
-<rect x="356" y="221" width="48" height="48" rx="9" fill="#F22F46"/>
-<g transform="translate(380 245)"><path d="M-13 0h4l3-8 4 16 4-12 3 6h8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>
-<text x="420" y="230" font-size="16" font-weight="700" fill="#232F3E">ConversationRelay</text>
-<text x="420" y="251" font-size="13" fill="#5A6B7B">Speech-to-text · per-character voices</text>
-<text x="420" y="272" font-size="13" fill="#5A6B7B">barge-in · DTMF</text>
+<rect x="340" y="175" width="360" height="150" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="356" y="226" width="48" height="48" rx="9" fill="#F22F46"/>
+<g transform="translate(380 250)"><path d="M-13 0h4l3-8 4 16 4-12 3 6h8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>
+<text x="420" y="235" font-size="16" font-weight="700" fill="#232F3E">ConversationRelay</text>
+<text x="420" y="256" font-size="13" fill="#5A6B7B">Speech-to-text · per-character voices</text>
+<text x="420" y="277" font-size="13" fill="#5A6B7B">barge-in · DTMF</text>
 <rect x="340" y="350" width="360" height="120" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
 <rect x="356" y="386" width="48" height="48" rx="9" fill="#F22F46"/>
 <g transform="translate(380 410)"><circle cx="-6" cy="6" r="4" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="7" cy="6" r="4" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="0" cy="-7" r="4" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M-2-3l-3 6M2-3l3 6M-2 6h5" stroke="#fff" stroke-width="2"/></g>
@@ -72,11 +72,11 @@
 <g transform="translate(380 825)"><path d="M-13 0h4l3-8 4 16 4-12 3 6h8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>
 <text x="420" y="820" font-size="16" font-weight="700" fill="#232F3E">&lt;Gather&gt; speech fallback</text>
 <text x="420" y="841" font-size="13" fill="#5A6B7B">trial-friendly mode</text>
-<rect x="800" y="195" width="515" height="100" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
-<rect x="816" y="221" width="48" height="48" rx="9" fill="#111111"/>
-<g transform="translate(840 245)"><path d="M-12-4h18M2-9l6 5-6 5M12 5H-6M-2 0l-6 5 6 5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
-<text x="880" y="240" font-size="16" font-weight="700" fill="#232F3E">/api/relay  (WebSocket)</text>
-<text x="880" y="261" font-size="13" fill="#5A6B7B">ConversationRelay session · streams tokens back</text>
+<rect x="800" y="200" width="515" height="100" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
+<rect x="816" y="226" width="48" height="48" rx="9" fill="#111111"/>
+<g transform="translate(840 250)"><path d="M-12-4h18M2-9l6 5-6 5M12 5H-6M-2 0l-6 5 6 5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="880" y="245" font-size="16" font-weight="700" fill="#232F3E">/api/relay  (WebSocket)</text>
+<text x="880" y="266" font-size="13" fill="#5A6B7B">ConversationRelay session · streams tokens back</text>
 <rect x="800" y="360" width="440" height="100" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
 <rect x="816" y="386" width="48" height="48" rx="9" fill="#111111"/>
 <g transform="translate(840 410)"><circle cx="-6" cy="6" r="4" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="7" cy="6" r="4" fill="none" stroke="#fff" stroke-width="2.2"/><circle cx="0" cy="-7" r="4" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M-2-3l-3 6M2-3l3 6M-2 6h5" stroke="#fff" stroke-width="2"/></g>
@@ -136,26 +136,26 @@
 <text x="1496" y="771" font-size="13" fill="#5A6B7B">calls · turns · shifts</text>
 <text x="1496" y="792" font-size="13" fill="#5A6B7B">call state (JSONB)</text>
 <text x="1496" y="813" font-size="13" fill="#5A6B7B">serverless driver</text>
-<path d="M264 250 H338" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<circle cx="300" cy="228" r="13" fill="#232F3E"/><text x="300" y="233" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">1</text>
-<path d="M264 450 C 300 450, 300 555, 338 555" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<circle cx="300" cy="488" r="13" fill="#232F3E"/><text x="300" y="493" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">1</text>
-<path d="M520 500 V472" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<path d="M700 245 H798" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" marker-start="url(#ahs)"/>
-<circle cx="749" cy="222" r="13" fill="#232F3E"/><text x="749" y="227" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">3</text>
-<path d="M700 410 H798" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<circle cx="749" cy="388" r="13" fill="#232F3E"/><text x="749" y="393" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">2</text>
-<path d="M1290 295 V488" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<circle cx="1290" cy="330" r="13" fill="#232F3E"/><text x="1290" y="335" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">4</text>
-<path d="M1315 560 C 1360 560, 1360 360, 1414 360" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<circle cx="1372" cy="470" r="13" fill="#232F3E"/><text x="1372" y="475" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">5</text>
-<path d="M1315 690 C 1360 690, 1360 760, 1414 760" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<circle cx="1372" cy="735" r="13" fill="#232F3E"/><text x="1372" y="740" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">6</text>
-<path d="M1315 778 C 1365 778, 1365 805, 1414 805" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<path d="M800 690 C 750 690, 750 690, 702 690" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<circle cx="750" cy="668" r="13" fill="#232F3E"/><text x="750" y="673" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">7</text>
-<path d="M1057 920 V 975 H 160 V 882" fill="none" stroke="#3B4A5A" stroke-width="2"  marker-end="url(#ah)" />
-<circle cx="620" cy="975" r="13" fill="#232F3E"/><text x="620" y="980" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">8</text>
+<path d="M264 250 L338 250" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<circle cx="301" cy="250" r="14" fill="#232F3E" stroke="#fff" stroke-width="3"/><text x="301" y="255" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<path d="M264 555 L338 555" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<circle cx="301" cy="555" r="14" fill="#232F3E" stroke="#fff" stroke-width="3"/><text x="301" y="560" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<path d="M520 500 L520 472" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<path d="M702 250 L798 250" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" marker-start="url(#ahs)"/>
+<circle cx="750" cy="250" r="14" fill="#232F3E" stroke="#fff" stroke-width="3"/><text x="750" y="255" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<path d="M700 410 L798 410" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<circle cx="749" cy="410" r="14" fill="#232F3E" stroke="#fff" stroke-width="3"/><text x="749" y="415" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<path d="M1290 300 L1290 488" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<circle cx="1290" cy="394" r="14" fill="#232F3E" stroke="#fff" stroke-width="3"/><text x="1290" y="399" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<path d="M1315 540 L1348 540 Q1360 540 1360 528 L1360 372 Q1360 360 1372 360 L1414 360" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<circle cx="1360" cy="450" r="14" fill="#232F3E" stroke="#fff" stroke-width="3"/><text x="1360" y="455" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<path d="M1315 690 L1358 690 Q1370 690 1370 702 L1370 733 Q1370 745 1382 745 L1414 745" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<circle cx="1370" cy="718" r="14" fill="#232F3E" stroke="#fff" stroke-width="3"/><text x="1370" y="723" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">6</text>
+<path d="M1315 800 L1414 800" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<path d="M800 690 L702 690" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<circle cx="751" cy="690" r="14" fill="#232F3E" stroke="#fff" stroke-width="3"/><text x="751" y="695" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">7</text>
+<path d="M1057 920 L1057 963 Q1057 975 1045 975 L172 975 Q160 975 160 963 L160 882" fill="none" stroke="#3B4A5A" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" />
+<circle cx="620" cy="975" r="14" fill="#232F3E" stroke="#fff" stroke-width="3"/><text x="620" y="980" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">8</text>
 <line x1="40" y1="1005" x2="1760" y2="1005" stroke="#E3E8ED"/>
 <circle cx="53" cy="1032" r="13" fill="#232F3E"/><text x="53" y="1037" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">1</text>
 <text x="72" y="1037" font-size="13.5" fill="#232F3E">Call connects (phone or browser)</text>

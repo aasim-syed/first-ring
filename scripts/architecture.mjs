@@ -49,12 +49,24 @@ function chip(x, y, w, text, color) {
   out.push(`<text x="${x + w / 2}" y="${y + 20}" font-size="13" font-weight="600" text-anchor="middle" fill="${C.ink}">${esc(text)}</text>`);
 }
 
-function arrow(d, { n, label, lx, ly, both = false, dash = false } = {}) {
-  out.push(`<path d="${d}" fill="none" stroke="${C.line}" stroke-width="2" ${dash ? 'stroke-dasharray="6 5"' : ""} marker-end="url(#ah)" ${both ? 'marker-start="url(#ahs)"' : ""}/>`);
-  if (n !== undefined) {
-    out.push(`<circle cx="${lx}" cy="${ly}" r="13" fill="${C.ink}"/><text x="${lx}" y="${ly + 5}" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">${n}</text>`);
+// Orthogonal connector through points [[x,y],...] with rounded corners.
+function wire(pts, { n, at, both = false } = {}) {
+  const r = 12;
+  let d = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) {
+    const [x, y] = pts[i];
+    if (i < pts.length - 1) {
+      const [px, py] = pts[i - 1], [nx, ny] = pts[i + 1];
+      const ax = x - Math.sign(x - px) * r, ay = y - Math.sign(y - py) * r;
+      const bx = x + Math.sign(nx - x) * r, by = y + Math.sign(ny - y) * r;
+      d += ` L${ax} ${ay} Q${x} ${y} ${bx} ${by}`;
+    } else d += ` L${x} ${y}`;
   }
-  if (label) out.push(`<text x="${lx + 19}" y="${ly + 5}" font-size="12.5" font-weight="600" fill="${C.ink}">${esc(label)}</text>`);
+  out.push(`<path d="${d}" fill="none" stroke="${C.line}" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#ah)" ${both ? 'marker-start="url(#ahs)"' : ""}/>`);
+  if (n !== undefined) {
+    const [lx, ly] = at;
+    out.push(`<circle cx="${lx}" cy="${ly}" r="14" fill="${C.ink}" stroke="#fff" stroke-width="3"/><text x="${lx}" y="${ly + 5}" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">${n}</text>`);
+  }
 }
 
 // ---------- Title ----------
@@ -70,18 +82,18 @@ group(1400, 630, 360, 310, "Neon", C.neon);
 
 // ---------- Users ----------
 node(56, 190, 208, 120, "phone", C.users, "Phone call", ["Trainee / judge", "dials or gets rung"]);
-node(56, 390, 208, 120, "browser", C.users, "Browser call", ["Voice JS SDK", "laptop mic"]);
+node(56, 495, 208, 120, "browser", C.users, "Browser call", ["Voice JS SDK", "laptop mic"]);
 node(56, 760, 208, 120, "user", C.users, "Dispatch board", ["live view while", "you talk"]);
 
 // ---------- Twilio ----------
-node(340, 170, 360, 150, "wave", C.twilio, "ConversationRelay", ["Speech-to-text · per-character voices", "barge-in · DTMF"]);
+node(340, 175, 360, 150, "wave", C.twilio, "ConversationRelay", ["Speech-to-text · per-character voices", "barge-in · DTMF"]);
 node(340, 350, 360, 120, "hook", C.twilio, "Programmable Voice", ["TwiML webhooks · status callbacks", "outbound calls (REST API)"]);
 node(340, 500, 360, 110, "browser", C.twilio, "Voice JS SDK + TwiML App", ["browser calls → same TwiML"]);
 node(340, 640, 360, 100, "sms", C.twilio, "Messaging (SMS)", ["supervisor debrief text"]);
 node(340, 770, 360, 110, "wave", C.twilio, "<Gather> speech fallback", ["trial-friendly mode"]);
 
 // ---------- Vercel ----------
-node(800, 195, 515, 100, "socket", C.vercel, "/api/relay  (WebSocket)", ["ConversationRelay session · streams tokens back"]);
+node(800, 200, 515, 100, "socket", C.vercel, "/api/relay  (WebSocket)", ["ConversationRelay session · streams tokens back"]);
 node(800, 360, 440, 100, "hook", C.vercel, "/api/voice · /api/gather · /api/twilio/status", ["TwiML responses · call lifecycle"]);
 // Engine (big)
 out.push(`<rect x="800" y="490" width="515" height="225" rx="10" fill="#fff" stroke="${C.engine}" stroke-width="2" filter="url(#sh)"/>`);
@@ -107,17 +119,18 @@ out.push(`<text x="1580" y="572" font-size="12" text-anchor="middle" fill="${C.s
 node(1416, 700, 328, 150, "db", C.neon, "Postgres", ["calls · turns · shifts", "call state (JSONB)", "serverless driver"]);
 
 // ---------- Arrows ----------
-arrow("M264 250 H338", { n: 1, lx: 300, ly: 228 });
-arrow("M264 450 C 300 450, 300 555, 338 555", { n: 1, lx: 300, ly: 488 });
-arrow("M520 500 V472");
-arrow("M700 245 H798", { n: 3, lx: 749, ly: 222, both: true });
-arrow("M700 410 H798", { n: 2, lx: 749, ly: 388 });
-arrow("M1290 295 V488", { n: 4, lx: 1290, ly: 330 });
-arrow("M1315 560 C 1360 560, 1360 360, 1414 360", { n: 5, lx: 1372, ly: 470 });
-arrow("M1315 690 C 1360 690, 1360 760, 1414 760", { n: 6, lx: 1372, ly: 735 });
-arrow("M1315 778 C 1365 778, 1365 805, 1414 805", {});
-arrow("M800 690 C 750 690, 750 690, 702 690", { n: 7, lx: 750, ly: 668 });
-arrow("M1057 920 V 975 H 160 V 882", { n: 8, lx: 620, ly: 975 });
+
+wire([[264, 250], [338, 250]], { n: 1, at: [301, 250] });
+wire([[264, 555], [338, 555]], { n: 1, at: [301, 555] });
+wire([[520, 500], [520, 472]]);
+wire([[702, 250], [798, 250]], { n: 3, at: [750, 250], both: true });
+wire([[700, 410], [798, 410]], { n: 2, at: [749, 410] });
+wire([[1290, 300], [1290, 488]], { n: 4, at: [1290, 394] });
+wire([[1315, 540], [1360, 540], [1360, 360], [1414, 360]], { n: 5, at: [1360, 450] });
+wire([[1315, 690], [1370, 690], [1370, 745], [1414, 745]], { n: 6, at: [1370, 718] });
+wire([[1315, 800], [1414, 800]]);
+wire([[800, 690], [702, 690]], { n: 7, at: [751, 690] });
+wire([[1057, 920], [1057, 975], [160, 975], [160, 882]], { n: 8, at: [620, 975] });
 
 // ---------- Step legend ----------
 const steps = [
