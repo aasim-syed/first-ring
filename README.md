@@ -9,6 +9,9 @@ Start a shift and your real phone rings. On the line is an AI caller in crisis: 
 
 ## How it works
 
+![First Ring architecture](docs/architecture.png)
+
+
 ```
 Phone ⇄ Twilio number ── TwiML <Connect><ConversationRelay> ──► wss://…/api/relay  (Vercel Function, WebSocket)
                                     STT · TTS · barge-in                    │
