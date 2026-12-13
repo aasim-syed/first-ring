@@ -1,0 +1,59 @@
+// Twilio Voice webhook. Inbound calls to our number AND outbound shift calls land here.
+import { createCall, getCall, attachSid } from "@/lib/db";
+import { newState } from "@/lib/engine";
+import { env } from "@/lib/env";
+import { getScenario, randomScenarioId } from "@/lib/scenarios";
+import { readTwilioForm, signCallId, twiml, xmlEscape } from "@/lib/twilio";
+
+const INTRO =
+  "First Ring training simulation. You are the emergency dispatcher. The caller is connecting now. Answer the call.";
+
+export async function POST(req: Request) {
+  const params = await readTwilioForm(req);
+  if (!params) return new Response("Invalid signature", { status: 403 });
+
+  const url = new URL(req.url);
+  let callId = url.searchParams.get("callId");
+
+  if (callId) {
+    // Outbound shift call: row was created before dialing.
+    const row = await getCall(callId);
+    if (!row) return twiml(`<Say>Sorry, this call has expired.</Say><Hangup/>`);
+    if (params.CallSid) await attachSid(callId, params.CallSid);
+  } else {
+    // Inbound call from anyone (judges!): pick a scenario.
+    callId = crypto.randomUUID();
+    const scenarioId = randomScenarioId();
+    await createCall({
+      id: callId,
+      scenarioId,
+      phone: params.From ?? null,
+      direction: "inbound",
+      callSid: params.CallSid ?? null,
+      state: newState(scenarioId),
+    });
+  }
+
+  const row = (await getCall(callId))!;
+  const s = getScenario(row.scenario_id);
+  const intro = `<Say voice="Polly.Joanna-Neural">${INTRO}</Say><Pause length="1"/>`;
+
+  if (env.voiceMode === "gather") {
+    const action = xmlEscape(`${env.baseUrl}/api/gather?callId=${callId}`);
+    return twiml(
+      intro +
+        `<Gather input="speech" action="${action}" method="POST" speechTimeout="auto" speechModel="phone_call" language="en-US"/>` +
+        `<Redirect method="POST">${xmlEscape(`${env.baseUrl}/api/gather?callId=${callId}&silence=1`)}</Redirect>`,
+    );
+  }
+
+  const done = xmlEscape(`${env.baseUrl}/api/voice/done?callId=${callId}`);
+  return twiml(
+    intro +
+      `<Connect action="${done}">` +
+      `<ConversationRelay url="${xmlEscape(env.relayUrl)}" ttsProvider="${s.caller.voice.provider}" voice="${xmlEscape(s.caller.voice.voice)}" language="en-US" dtmfDetection="true">` +
+      `<Parameter name="callId" value="${callId}"/>` +
+      `<Parameter name="sig" value="${signCallId(callId)}"/>` +
+      `</ConversationRelay></Connect>`,
+  );
+}

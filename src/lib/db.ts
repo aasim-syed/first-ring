@@ -1,0 +1,198 @@
+import { neon } from "@neondatabase/serverless";
+import { env } from "./env";
+import type { CallState } from "./engine";
+
+let _sql: ReturnType<typeof neon> | null = null;
+export function sql() {
+  if (!_sql) _sql = neon(env.databaseUrl);
+  return _sql;
+}
+
+export const SCHEMA = /* sql */ `
+CREATE TABLE IF NOT EXISTS shifts (
+  id            TEXT PRIMARY KEY,
+  phone         TEXT NOT NULL,
+  scenario_ids  TEXT[] NOT NULL,
+  current_index INT NOT NULL DEFAULT 0,
+  status        TEXT NOT NULL DEFAULT 'active',
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS calls (
+  id           TEXT PRIMARY KEY,
+  call_sid     TEXT UNIQUE,
+  shift_id     TEXT REFERENCES shifts(id),
+  scenario_id  TEXT NOT NULL,
+  phone        TEXT,
+  direction    TEXT NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'ringing',
+  state        JSONB,
+  score        INT,
+  debrief      JSONB,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  ended_at     TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS calls_created_idx ON calls (created_at DESC);
+CREATE INDEX IF NOT EXISTS calls_shift_idx ON calls (shift_id);
+
+CREATE TABLE IF NOT EXISTS turns (
+  id          BIGSERIAL PRIMARY KEY,
+  call_id     TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
+  speaker     TEXT NOT NULL,
+  text        TEXT NOT NULL,
+  panic       INT,
+  latency_ms  INT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS turns_call_idx ON turns (call_id, id);
+`;
+
+export type CallRow = {
+  id: string;
+  call_sid: string | null;
+  shift_id: string | null;
+  scenario_id: string;
+  phone: string | null;
+  direction: "inbound" | "outbound";
+  status: "ringing" | "live" | "ended";
+  state: CallState | null;
+  score: number | null;
+  debrief: Debrief | null;
+  created_at: string;
+  ended_at: string | null;
+};
+
+export type TurnRow = {
+  id: number;
+  speaker: "dispatcher" | "caller" | "system";
+  text: string;
+  panic: number | null;
+  latency_ms: number | null;
+  created_at: string;
+};
+
+export type Debrief = {
+  score: number;
+  rank: string;
+  breakdown: { label: string; points: number; max: number; note: string }[];
+  timeToAddressSec: number | null;
+  finalPanic: number;
+  summary: string;
+  tip: string;
+};
+
+type Rows<T> = T[];
+
+export async function createCall(c: {
+  id: string;
+  scenarioId: string;
+  phone: string | null;
+  direction: "inbound" | "outbound";
+  shiftId?: string | null;
+  callSid?: string | null;
+  state: CallState;
+}) {
+  await sql()`
+    INSERT INTO calls (id, call_sid, shift_id, scenario_id, phone, direction, state)
+    VALUES (${c.id}, ${c.callSid ?? null}, ${c.shiftId ?? null}, ${c.scenarioId},
+            ${c.phone}, ${c.direction}, ${JSON.stringify(c.state)}::jsonb)`;
+}
+
+export async function getCall(id: string): Promise<CallRow | null> {
+  const rows = (await sql()`SELECT * FROM calls WHERE id = ${id}`) as Rows<CallRow>;
+  return rows[0] ?? null;
+}
+
+export async function getCallBySid(sid: string): Promise<CallRow | null> {
+  const rows = (await sql()`SELECT * FROM calls WHERE call_sid = ${sid}`) as Rows<CallRow>;
+  return rows[0] ?? null;
+}
+
+export async function attachSid(id: string, sid: string) {
+  await sql()`UPDATE calls SET call_sid = ${sid} WHERE id = ${id} AND call_sid IS NULL`;
+}
+
+export async function saveState(id: string, state: CallState) {
+  await sql()`
+    UPDATE calls SET state = ${JSON.stringify(state)}::jsonb,
+      status = CASE WHEN status = 'ringing' THEN 'live' ELSE status END
+    WHERE id = ${id}`;
+}
+
+export async function addTurn(
+  callId: string,
+  speaker: TurnRow["speaker"],
+  text: string,
+  panic: number | null,
+  latencyMs: number | null = null,
+) {
+  await sql()`
+    INSERT INTO turns (call_id, speaker, text, panic, latency_ms)
+    VALUES (${callId}, ${speaker}, ${text}, ${panic}, ${latencyMs})`;
+}
+
+export async function getTurns(callId: string): Promise<TurnRow[]> {
+  return (await sql()`
+    SELECT id, speaker, text, panic, latency_ms, created_at
+    FROM turns WHERE call_id = ${callId} ORDER BY id`) as Rows<TurnRow>;
+}
+
+/** Atomically claims a call for finalisation. Returns the row only for the first caller. */
+export async function claimEnd(id: string): Promise<CallRow | null> {
+  const rows = (await sql()`
+    UPDATE calls SET status = 'ended', ended_at = now()
+    WHERE id = ${id} AND status <> 'ended'
+    RETURNING *`) as Rows<CallRow>;
+  return rows[0] ?? null;
+}
+
+export async function saveDebrief(id: string, debrief: Debrief) {
+  await sql()`
+    UPDATE calls SET debrief = ${JSON.stringify(debrief)}::jsonb, score = ${debrief.score}
+    WHERE id = ${id}`;
+}
+
+export async function recentCalls(limit = 12): Promise<CallRow[]> {
+  return (await sql()`
+    SELECT id, scenario_id, phone, direction, status, score, created_at, ended_at, shift_id
+    FROM calls ORDER BY created_at DESC LIMIT ${limit}`) as Rows<CallRow>;
+}
+
+export async function createShift(id: string, phone: string, scenarioIds: string[]) {
+  await sql()`INSERT INTO shifts (id, phone, scenario_ids) VALUES (${id}, ${phone}, ${scenarioIds})`;
+}
+
+export type ShiftRow = {
+  id: string;
+  phone: string;
+  scenario_ids: string[];
+  current_index: number;
+  status: string;
+  created_at: string;
+};
+
+export async function getShift(id: string): Promise<ShiftRow | null> {
+  const rows = (await sql()`SELECT * FROM shifts WHERE id = ${id}`) as Rows<ShiftRow>;
+  return rows[0] ?? null;
+}
+
+export async function advanceShift(id: string): Promise<ShiftRow | null> {
+  const rows = (await sql()`
+    UPDATE shifts SET current_index = current_index + 1,
+      status = CASE WHEN current_index + 1 >= cardinality(scenario_ids) THEN 'done' ELSE status END
+    WHERE id = ${id} RETURNING *`) as Rows<ShiftRow>;
+  return rows[0] ?? null;
+}
+
+export async function shiftCalls(shiftId: string): Promise<CallRow[]> {
+  return (await sql()`
+    SELECT id, scenario_id, status, score, debrief, created_at, ended_at
+    FROM calls WHERE shift_id = ${shiftId} ORDER BY created_at`) as Rows<CallRow>;
+}
+
+export async function shiftsToday(phone: string): Promise<number> {
+  const rows = (await sql()`
+    SELECT count(*)::int AS n FROM shifts
+    WHERE phone = ${phone} AND created_at > now() - interval '1 day'`) as Rows<{ n: number }>;
+  return rows[0]?.n ?? 0;
+}

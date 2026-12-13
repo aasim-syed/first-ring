@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 📞 First Ring
 
-## Getting Started
+**AI callers that train the people who answer 911.**
 
-First, run the development server:
+Start a shift and your real phone rings. On the line is an AI caller in crisis: a husband whose wife stopped breathing, a confused 81-year-old in a kitchen fire, a shaken driver at a highway crash. Their **panic reacts to *how* you speak**. Stay calm and they focus; rush them and they fall apart. A live 3D dispatch board fills in as you work the call, and an AI supervisor texts you a debrief when you hang up.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+> Twilio Voice AI Hackathon · Track 2: Voice-First NPC
+> ⚠️ Training simulation only. Not connected to any emergency service.
+
+## How it works
+
+```
+Phone ⇄ Twilio number ── TwiML <Connect><ConversationRelay> ──► wss://…/api/relay  (Vercel Function, WebSocket)
+                                    STT · TTS · barge-in                    │
+                                                                            ▼
+                                       ┌────────── Scenario Engine (deterministic) ──────────┐
+                                       │ ground-truth facts · reveal rules · panic model ·    │
+                                       │ timed events · scoring                               │
+                                       └──────┬──────────────────────────────┬────────────────┘
+                                              ▼                              ▼
+                              Groq llama-3.1-8b (analyse what the     Groq llama-3.3-70b (play the
+                              dispatcher said: facts asked, tone)      caller, streamed token-by-token)
+                                              │
+                         Neon Postgres (calls, turns, state) ──► Live dispatch board (Next.js + shadcn + three.js)
+                                              │
+                         Twilio REST: outbound shift calls · SMS debrief
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**The engine owns the truth, the LLM owns the acting.** The caller model only ever sees facts the dispatcher has actually asked for, so it can't make up an address or reveal a hazard early, and scoring is fair.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**Twilio features used:** ConversationRelay (real-time voice), outbound calls (shift mode), status callbacks, `<Connect action>` hand-back, SMS, DTMF, and a `<Gather>` speech fallback.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Stack (all free tiers)
 
-## Learn More
+| | |
+|---|---|
+| Voice | Twilio ConversationRelay (or `<Gather>` fallback on trial accounts) |
+| LLM | Groq (OpenAI-compatible, very low latency) |
+| App + WebSockets | Next.js 16 on Vercel (Fluid Compute WebSockets) |
+| DB | Neon Postgres |
+| UI | shadcn/ui, Tailwind v4, react-three-fiber, motion; 3Blue1Brown-inspired |
 
-To learn more about Next.js, take a look at the following resources:
+## Run it
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+pnpm install
+cp .env.example .env.local      # fill in keys (see comments inside)
+pnpm db:migrate                 # create tables in Neon
+pnpm check                      # verifies Groq, Neon, Twilio
+pnpm dev                        # http://localhost:3000  (try /call/demo)
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Deploy
 
-## Deploy on Vercel
+```bash
+vercel link
+vercel env add ...              # same vars as .env.local, with PUBLIC_BASE_URL = your vercel URL
+vercel --prod
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Then in the Twilio console → Phone Numbers → your number → **A call comes in**: Webhook `https://<your-app>/api/voice` (HTTP POST).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Voice modes
+- `VOICE_MODE=gather`: works on a **free Twilio trial** (calls only to verified numbers). Higher latency.
+- `VOICE_MODE=relay`: ConversationRelay, real-time streaming + barge-in. Needs a non-trial account (use the hackathon credit code).
+
+### Local dev with ConversationRelay
+Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (port 8081), expose it and the app with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8081`), and set `RELAY_WS_URL` + `PUBLIC_BASE_URL`.
+
+## Safety
+- Every call opens with a spoken training-simulation disclaimer.
+- If a caller indicates a **real** emergency, the character drops immediately and tells them to hang up and dial their local emergency number.
+- Rate limits: 3 shifts per phone per day, about 4.5-minute call cap.
+
+## License
+MIT

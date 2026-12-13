@@ -1,26 +1,115 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
+/*
+  First Ring theme: dark, 3Blue1Brown-inspired.
+  Manim's classic palette: BLUE #58C4DD, TEAL #5CD0B3, GREEN #83C167,
+  YELLOW #F4D345, GOLD #F0AC5F, RED #FC6255, PURPLE #9A72AC.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --radius: 0.75rem;
+
+  --background: #0b0d12;
+  --foreground: #ece9e1;
+  --card: #11141b;
+  --card-foreground: #ece9e1;
+  --popover: #11141b;
+  --popover-foreground: #ece9e1;
+  --primary: #58c4dd;
+  --primary-foreground: #06121a;
+  --secondary: #1a1f2a;
+  --secondary-foreground: #ece9e1;
+  --muted: #171b24;
+  --muted-foreground: #8b93a5;
+  --accent: #1d2330;
+  --accent-foreground: #ece9e1;
+  --destructive: #fc6255;
+  --border: #232937;
+  --input: #232937;
+  --ring: #58c4dd;
+
+  --chart-1: #58c4dd;
+  --chart-2: #83c167;
+  --chart-3: #f4d345;
+  --chart-4: #fc6255;
+  --chart-5: #9a72ac;
+
+  --m-blue: #58c4dd;
+  --m-teal: #5cd0b3;
+  --m-green: #83c167;
+  --m-yellow: #f4d345;
+  --m-gold: #f0ac5f;
+  --m-red: #fc6255;
+  --m-purple: #9a72ac;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-serif-display);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-m-blue: var(--m-blue);
+  --color-m-teal: var(--m-teal);
+  --color-m-green: var(--m-green);
+  --color-m-yellow: var(--m-yellow);
+  --color-m-gold: var(--m-gold);
+  --color-m-red: var(--m-red);
+  --color-m-purple: var(--m-purple);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Faint graph-paper grid, like a Manim NumberPlane */
+.number-plane {
+  background-image:
+    linear-gradient(to right, rgb(88 196 221 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(88 196 221 / 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.math {
+  font-family: var(--font-serif-display), Georgia, serif;
+  font-style: italic;
 }

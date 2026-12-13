@@ -1,69 +1,139 @@
-import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, Flame, HeartPulse, Car, Phone, Radio, ShieldCheck } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { WaveField } from "@/components/three/lazy";
+import { StartShift } from "@/components/start-shift";
+import { LiveCalls } from "@/components/live-calls";
+import { SCENARIOS } from "@/lib/scenarios";
+
+const ICON: Record<string, React.ReactNode> = {
+  frank: <HeartPulse className="size-5 text-m-red" />,
+  harold: <Flame className="size-5 text-m-gold" />,
+  jess: <Car className="size-5 text-m-blue" />,
+};
 
 export default function Home() {
+  const phone = process.env.NEXT_PUBLIC_TWILIO_PHONE_DISPLAY;
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <main className="relative flex-1 overflow-hidden">
+      <div className="number-plane pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
+
+      {/* Nav */}
+      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
+        <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+          <span className="relative flex size-2.5">
+            <span className="absolute inline-flex size-full animate-ping rounded-full bg-m-red opacity-75" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-m-red" />
+          </span>
+          FIRST RING
+        </Link>
+        <nav className="flex items-center gap-1">
+          <Button variant="ghost" size="sm" render={<Link href="/call/demo" />}>Watch a demo call</Button>
+          <Button variant="ghost" size="sm" render={<a href="https://github.com" target="_blank" rel="noreferrer" />}>GitHub</Button>
+        </nav>
+      </header>
+
+      {/* Hero */}
+      <section className="relative z-10 mx-auto grid max-w-6xl items-center gap-8 px-4 pt-6 pb-16 sm:px-6 lg:grid-cols-2 lg:pt-12">
+        <div>
+          <Badge variant="outline" className="mb-5 gap-1.5 border-m-red/40 text-m-red">
+            <Radio className="size-3" /> Training simulation · Twilio Voice AI
+          </Badge>
+          <h1 className="text-4xl leading-[1.05] font-semibold tracking-tight sm:text-6xl">
+            The call you train for{" "}
+            <span className="math font-normal text-m-yellow">before</span> it&apos;s real.
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mt-5 max-w-xl text-lg text-muted-foreground">
+            Start a shift and your phone rings. On the line: an AI caller in crisis whose panic reacts to{" "}
+            <em className="math text-foreground">how</em> you speak. Stay calm, get the address, give instructions. An AI
+            supervisor grades every call.
+          </p>
+          <div className="mt-8">
+            <StartShift />
+          </div>
+          <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
+            <Phone className="size-4" />
+            {phone ? (
+              <>Or call <span className="font-mono text-foreground">{phone}</span> and answer as the dispatcher.</>
+            ) : (
+              <>Or call our number and answer as the dispatcher.</>
+            )}
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="relative aspect-[4/3] w-full">
+          <WaveField intensity={0.55} className="absolute inset-0" />
         </div>
-      </main>
-    </div>
+      </section>
+
+      {/* How it works */}
+      <section className="relative z-10 mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <h2 className="mb-6 text-sm font-medium tracking-widest text-muted-foreground uppercase">How a shift works</h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { n: "01", title: "Your phone rings", body: "A real call to your real phone. Answer: “911, what's the address of your emergency?”" },
+            { n: "02", title: "Work the call", body: "Callers only give facts when you ask the right way. Rush them and they fall apart. Calm them and they focus." },
+            { n: "03", title: "Get your debrief", body: "Hang up and your score arrives by text, with a full breakdown on the live dispatch board." },
+          ].map((s) => (
+            <Card key={s.n} className="bg-card/60 backdrop-blur">
+              <CardHeader>
+                <span className="math text-3xl text-m-blue">{s.n}</span>
+                <CardTitle className="text-lg">{s.title}</CardTitle>
+                <CardDescription>{s.body}</CardDescription>
+              </CardHeader>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      {/* Callers */}
+      <section className="relative z-10 mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <h2 className="mb-6 text-sm font-medium tracking-widest text-muted-foreground uppercase">Tonight&apos;s callers</h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          {SCENARIOS.map((s) => (
+            <Card key={s.id} className="group bg-card/60 transition-colors hover:border-m-blue/40">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  {ICON[s.id]}
+                  <Badge variant="secondary">{s.incident}</Badge>
+                </div>
+                <CardTitle className="mt-3">{s.caller.name}, {s.caller.age}</CardTitle>
+                <CardDescription className="math text-base text-foreground/80">“{s.caller.opening}”</CardDescription>
+              </CardHeader>
+              <CardContent className="text-sm text-muted-foreground">
+                {s.facts.filter((f) => f.critical).length} key facts · {s.instructions.length} instructions
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      <section className="relative z-10 mx-auto grid max-w-6xl gap-4 px-4 pb-20 sm:px-6 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <LiveCalls />
+        </div>
+        <Card className="bg-card/60">
+          <CardHeader>
+            <ShieldCheck className="size-5 text-m-green" />
+            <CardTitle className="mt-2">Built responsibly</CardTitle>
+            <CardDescription>
+              Every call opens with a training disclaimer. If someone reports a real emergency, the character drops
+              immediately and tells them to hang up and call their local emergency number.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" size="sm" render={<Link href="/call/demo" />}>
+              See a call replay <ArrowRight />
+            </Button>
+          </CardContent>
+        </Card>
+      </section>
+
+      <footer className="relative z-10 border-t py-6 text-center text-xs text-muted-foreground">
+        First Ring is a training simulation and is not connected to any emergency service. Built with Twilio ConversationRelay, Groq, Neon and Vercel.
+      </footer>
+    </main>
   );
 }

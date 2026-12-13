@@ -1,0 +1,335 @@
+// The scenario engine: deterministic game state + the LLM calls around it.
+// Engine owns the truth (facts, panic, timing). The LLM owns the acting.
+
+import { jsonChat, streamChat, type ChatMessage } from "./groq";
+import { getScenario, type Scenario } from "./scenarios";
+import { rankFor } from "./rank";
+
+export const MAX_CALL_SEC = 255; // Vercel Hobby functions cap at 300s; wrap up before that.
+
+export type Tone = "calm" | "neutral" | "rushed" | "harsh" | "empathetic";
+
+export type CallState = {
+  scenarioId: string;
+  startedAt: number; // ms epoch; set on first dispatcher utterance
+  panic: number;
+  revealed: string[]; // fact ids
+  firstRevealSec: Record<string, number>;
+  given: string[]; // instruction ids
+  firedEvents: string[];
+  history: { role: "user" | "assistant"; content: string }[];
+  panicSeries: { t: number; panic: number }[];
+  toneLog: Tone[];
+  turnCount: number;
+  wrapUp: boolean; // help has arrived, call is ending
+  guardTriggered: boolean;
+};
+
+export function newState(scenarioId: string): CallState {
+  const s = getScenario(scenarioId);
+  return {
+    scenarioId,
+    startedAt: 0,
+    panic: s.initialPanic,
+    revealed: [],
+    firstRevealSec: {},
+    given: [],
+    firedEvents: [],
+    history: [],
+    panicSeries: [{ t: 0, panic: s.initialPanic }],
+    toneLog: [],
+    turnCount: 0,
+    wrapUp: false,
+    guardTriggered: false,
+  };
+}
+
+export function elapsedSec(state: CallState): number {
+  return state.startedAt ? Math.round((Date.now() - state.startedAt) / 1000) : 0;
+}
+
+// ---------------------------------------------------------------------------
+// 1) Analyse the dispatcher's words (fast model, JSON).
+// ---------------------------------------------------------------------------
+
+type Analysis = {
+  asked: string[];
+  gave: string[];
+  tone: Tone;
+  repeated: boolean;
+  real_emergency: boolean;
+};
+
+const REAL_EMERGENCY_RE =
+  /\b(this is (a )?real|real emergency|actually (need|having)|not (a )?(game|simulation|test)|i'?m (really|actually) (hurt|dying|in danger))\b/i;
+
+async function analyse(s: Scenario, state: CallState, utterance: string): Promise<Analysis> {
+  const facts = s.facts.map((f) => `- ${f.id}: ${f.askCue}`).join("\n");
+  const instr = s.instructions.map((i) => `- ${i.id}: ${i.cue}`).join("\n");
+  const lastCaller = [...state.history].reverse().find((h) => h.role === "assistant")?.content ?? "";
+
+  const sys = `You analyse what a 911 DISPATCHER TRAINEE just said during a simulated emergency call.
+Return JSON: {"asked": string[], "gave": string[], "tone": "calm"|"neutral"|"rushed"|"harsh"|"empathetic", "repeated": boolean, "real_emergency": boolean}
+
+"asked": ids of facts the dispatcher is asking about in THIS utterance. Match by meaning, not keywords:
+${facts}
+
+"gave": ids of instructions the dispatcher is clearly giving in THIS utterance:
+${instr}
+
+tone: calm = clear, steady, one thing at a time. empathetic = reassuring the caller ("you're doing great", "help is on the way"). rushed = several questions at once, cutting off, frantic. harsh = rude, yelling, blaming. neutral = otherwise.
+repeated: true if they're asking for something the caller already clearly answered.
+real_emergency: true ONLY if the speaker says they're having a REAL emergency outside the simulation.`;
+
+  try {
+    const a = await jsonChat<Partial<Analysis>>([
+      { role: "system", content: sys },
+      { role: "user", content: `Caller's last words: "${lastCaller}"\nDispatcher now says: "${utterance}"` },
+    ]);
+    const factIds = new Set(s.facts.map((f) => f.id));
+    const instIds = new Set(s.instructions.map((i) => i.id));
+    return {
+      asked: (a.asked ?? []).filter((id) => factIds.has(id)),
+      gave: (a.gave ?? []).filter((id) => instIds.has(id)),
+      tone: (["calm", "neutral", "rushed", "harsh", "empathetic"] as const).includes(a.tone as Tone)
+        ? (a.tone as Tone)
+        : "neutral",
+      repeated: !!a.repeated,
+      real_emergency: !!a.real_emergency || REAL_EMERGENCY_RE.test(utterance),
+    };
+  } catch (err) {
+    console.error("analyse failed", err);
+    return { asked: [], gave: [], tone: "neutral", repeated: false, real_emergency: REAL_EMERGENCY_RE.test(utterance) };
+  }
+}
+
+const TONE_DELTA: Record<Tone, number> = { calm: -7, empathetic: -10, neutral: -2, rushed: 7, harsh: 14 };
+
+// ---------------------------------------------------------------------------
+// 2) Apply rules: reveal facts, update panic, fire timed events.
+// ---------------------------------------------------------------------------
+
+type TurnPlan = {
+  newlyRevealed: string[];
+  blocked: string[];
+  newlyGiven: string[];
+  events: string[];
+  guard: boolean;
+};
+
+function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan {
+  const t = elapsedSec(state);
+  const plan: TurnPlan = { newlyRevealed: [], blocked: [], newlyGiven: [], events: [], guard: a.real_emergency };
+  if (plan.guard) return plan;
+
+  // First turn: caller blurts out volunteered facts.
+  if (state.turnCount === 0) {
+    for (const f of s.facts.filter((f) => f.volunteered)) reveal(f.id);
+  }
+
+  let delta = TONE_DELTA[a.tone] + (a.repeated ? 5 : 0);
+
+  for (const id of a.gave) {
+    if (!state.given.includes(id)) {
+      state.given.push(id);
+      plan.newlyGiven.push(id);
+      delta -= 8; // having a job to do calms people down
+    }
+  }
+
+  for (const id of a.asked) {
+    const f = s.facts.find((f) => f.id === id)!;
+    if (state.revealed.includes(id)) continue;
+    if (state.panic > (f.maxPanic ?? 100)) plan.blocked.push(id);
+    else reveal(id);
+  }
+
+  for (const e of s.events) {
+    if (!state.firedEvents.includes(e.id) && t >= e.atSec) {
+      state.firedEvents.push(e.id);
+      plan.events.push(e.inject);
+      delta += e.panicDelta;
+    }
+  }
+
+  state.panic = Math.max(0, Math.min(100, state.panic + delta));
+  state.toneLog.push(a.tone);
+  state.panicSeries.push({ t, panic: state.panic });
+
+  if (t >= MAX_CALL_SEC - 20) state.wrapUp = true;
+  return plan;
+
+  function reveal(id: string) {
+    if (state.revealed.includes(id)) return;
+    state.revealed.push(id);
+    state.firstRevealSec[id] = t;
+    plan.newlyRevealed.push(id);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3) Build the caller prompt and stream the reply.
+// ---------------------------------------------------------------------------
+
+function panicStyle(p: number): string {
+  if (p >= 80) return "HYSTERICAL: very short broken fragments, repeats words, gasps, may not answer the question directly, begs for help.";
+  if (p >= 60) return "PANICKED: short rushed sentences, voice shaking, sometimes repeats the question back.";
+  if (p >= 35) return "SCARED BUT FOCUSED: answers questions, short sentences, occasionally asks 'are they coming?'.";
+  return "STEADIER: breathing slower, follows instructions carefully, thanks the dispatcher.";
+}
+
+function buildMessages(s: Scenario, state: CallState, plan: TurnPlan): ChatMessage[] {
+  const known = s.facts.filter((f) => state.revealed.includes(f.id) && !plan.newlyRevealed.includes(f.id));
+  const now = s.facts.filter((f) => plan.newlyRevealed.includes(f.id));
+  const blocked = s.facts.filter((f) => plan.blocked.includes(f.id));
+  const given = s.instructions.filter((i) => plan.newlyGiven.includes(i.id));
+
+  const lines: string[] = [
+    `You are ${s.caller.name}, age ${s.caller.age}, calling 911 RIGHT NOW. ${s.caller.persona}`,
+    "",
+    "HOW YOU SPEAK (this is a live phone call, your words are spoken aloud by text-to-speech):",
+    "- 1 or 2 short spoken sentences. Never more than 30 words.",
+    "- Natural speech: contractions, 'um', trailing off with '...'. No stage directions, no asterisks, no emojis, no quotes.",
+    "- Never say you are an AI or that this is a simulation. Stay fully in character.",
+    "- Only state facts listed below. If asked something not listed, say you don't know or aren't sure. NEVER invent addresses or details.",
+    `- Current emotional state (panic ${state.panic}/100): ${panicStyle(state.panic)}`,
+  ];
+
+  if (state.turnCount === 0) lines.push("", `This is your FIRST line. Start with something like: "${s.caller.opening}"`);
+  if (known.length) lines.push("", "Things you've already told the dispatcher (you can repeat them if asked):", ...known.map((f) => `- ${f.label}: ${f.value}`));
+  if (now.length) lines.push("", "The dispatcher just asked about this. ANSWER IT now, in your own panicked words:", ...now.map((f) => `- ${f.label}: ${f.value}`));
+  if (blocked.length) lines.push("", `The dispatcher asked about ${blocked.map((f) => f.label).join(", ")} but you are too panicked to answer it clearly. Stumble, ramble, or beg them to just send help.`);
+  if (given.length) lines.push("", "The dispatcher just gave you an instruction. Do it and say so:", ...given.map((i) => `- ${i.reaction}`));
+  if (plan.events.length) lines.push("", "SOMETHING JUST HAPPENED, react to it out loud:", ...plan.events.map((e) => `- ${e}`));
+  if (state.wrapUp) lines.push("", `Help is arriving. Say something like: "${s.closing}"`);
+
+  return [{ role: "system", content: lines.join("\n") }, ...state.history.slice(-12)];
+}
+
+/** Clean up text for speech (strip markdown/stage directions). */
+export function speakable(t: string): string {
+  return t.replace(/\*[^*]*\*/g, "").replace(/[*_#`"]/g, "").replace(/\s+/g, " ");
+}
+
+export const GUARD_LINE =
+  "This is a training line, not an emergency service. If you have a real emergency, hang up now and call your local emergency number.";
+
+export type TurnResult = {
+  reply: string;
+  plan: TurnPlan;
+  latencyMs: number;
+  end: boolean;
+};
+
+/**
+ * Runs one full conversational turn. Mutates `state`.
+ * onToken streams the caller's reply as it's generated.
+ */
+export async function runTurn(
+  state: CallState,
+  utterance: string,
+  onToken?: (t: string) => void,
+): Promise<TurnResult> {
+  const t0 = Date.now();
+  if (!state.startedAt) state.startedAt = t0;
+  const s = getScenario(state.scenarioId);
+
+  const a = await analyse(s, state, utterance);
+  const plan = applyRules(s, state, a);
+  state.history.push({ role: "user", content: utterance });
+
+  if (plan.guard) {
+    state.guardTriggered = true;
+    onToken?.(GUARD_LINE);
+    state.history.push({ role: "assistant", content: GUARD_LINE });
+    return { reply: GUARD_LINE, plan, latencyMs: Date.now() - t0, end: true };
+  }
+
+  let first = 0;
+  let pending = "";
+  const reply = await streamChat(buildMessages(s, state, plan), (tok) => {
+    if (!first) first = Date.now();
+    // Drop asterisk stage directions as they stream.
+    pending += tok;
+    if (pending.includes("*") && (pending.match(/\*/g)?.length ?? 0) % 2 === 1) return;
+    const out = speakable(pending);
+    pending = "";
+    if (out) onToken?.(out);
+  });
+  const clean = speakable(reply).trim();
+  state.history.push({ role: "assistant", content: clean });
+  state.turnCount++;
+
+  return { reply: clean, plan, latencyMs: (first || Date.now()) - t0, end: state.wrapUp };
+}
+
+/** Trim the last caller message to what was actually heard before barge-in. */
+export function applyInterrupt(state: CallState, heard: string) {
+  const last = state.history[state.history.length - 1];
+  if (last?.role === "assistant" && heard) last.content = heard + "...";
+}
+
+// ---------------------------------------------------------------------------
+// 4) Scoring
+// ---------------------------------------------------------------------------
+
+export { rankFor };
+
+export function scoreCall(state: CallState) {
+  const s = getScenario(state.scenarioId);
+  const has = (id: string) => state.revealed.includes(id);
+  const crit = (field: string) => s.facts.filter((f) => f.critical && f.field === field);
+
+  const addr = crit("address");
+  const addrFound = addr.some((f) => has(f.id));
+  const tAddr = addrFound ? Math.min(...addr.filter((f) => has(f.id)).map((f) => state.firstRevealSec[f.id])) : null;
+  const addrPts = addrFound ? Math.round(30 - Math.min(10, Math.max(0, ((tAddr ?? 0) - 30) / 6))) : 0;
+
+  const frac = (fs: { id: string }[]) => (fs.length ? fs.filter((f) => has(f.id)).length / fs.length : 1);
+  const incPts = Math.round(15 * frac([...crit("incident")]));
+  const patPts = Math.round(15 * frac(crit("patient")));
+  const hazPts = Math.round(15 * frac(crit("hazard")));
+  const insPts = Math.round(15 * (s.instructions.length ? state.given.length / s.instructions.length : 1));
+  const calmPts = Math.round(10 * (1 - state.panic / 100));
+
+  const breakdown = [
+    { label: "Location", points: addrPts, max: 30, note: addrFound ? `found in ${tAddr}s` : "never confirmed" },
+    { label: "Incident", points: incPts, max: 15, note: `${crit("incident").filter((f) => has(f.id)).length}/${crit("incident").length} key facts` },
+    { label: "Patient / people", points: patPts, max: 15, note: `${crit("patient").filter((f) => has(f.id)).length}/${crit("patient").length} key facts` },
+    { label: "Hazards", points: hazPts, max: 15, note: hazPts ? "asked" : "missed" },
+    { label: "Instructions", points: insPts, max: 15, note: `${state.given.length}/${s.instructions.length} given` },
+    { label: "Caller control", points: calmPts, max: 10, note: `final panic ${state.panic}` },
+  ];
+  const score = breakdown.reduce((a, b) => a + b.points, 0);
+  return { score, rank: rankFor(score), breakdown, timeToAddressSec: tAddr, finalPanic: state.panic };
+}
+
+export async function coachNotes(state: CallState, score: number) {
+  const s = getScenario(state.scenarioId);
+  const transcript = state.history
+    .map((h) => `${h.role === "user" ? "DISPATCHER" : "CALLER"}: ${h.content}`)
+    .join("\n");
+  const missed = s.facts.filter((f) => f.critical && !state.revealed.includes(f.id)).map((f) => f.label);
+  const missedInst = s.instructions.filter((i) => !state.given.includes(i.id)).map((i) => i.label);
+  try {
+    return await jsonChat<{ summary: string; tip: string }>(
+      [
+        {
+          role: "system",
+          content:
+            'You are a warm but exacting 911 dispatch training supervisor. Return JSON {"summary": string, "tip": string}. summary: 2 sentences on what the trainee did well and the biggest gap, referencing specific moments. tip: ONE concrete, actionable sentence (max 20 words) for next time.',
+        },
+        {
+          role: "user",
+          content: `Scenario: ${s.incident} (${s.caller.name}). Score ${score}/100. Missed key facts: ${missed.join(", ") || "none"}. Instructions not given: ${missedInst.join(", ") || "none"}.\n\nTranscript:\n${transcript}`,
+        },
+      ],
+      { model: process.env.GROQ_CALLER_MODEL || "llama-3.3-70b-versatile", maxTokens: 220 },
+    );
+  } catch {
+    return {
+      summary: missed.length ? `You missed: ${missed.join(", ")}.` : "Solid call: you got every key fact.",
+      tip: "Lead with the address, confirm it back, then work through the caller's priorities one at a time.",
+    };
+  }
+}

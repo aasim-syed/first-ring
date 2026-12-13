@@ -1,0 +1,87 @@
+// A scripted replay of a Frank call so the dispatch board can be shown without
+// a backend (for the landing page, the video, and judges).
+import type { CallView } from "./call-view";
+import { getScenario, publicScenario } from "./scenarios";
+
+type Beat = {
+  at: number;
+  d?: string; // dispatcher
+  c?: string; // caller
+  panic: number;
+  reveal?: string[];
+  give?: string[];
+};
+
+const BEATS: Beat[] = [
+  { at: 1, d: "911, what's the address of your emergency?", panic: 85 },
+  { at: 4, c: "Please, please, my wife, she just fell, she's not, she's not breathing!", panic: 88, reveal: ["f_incident"] },
+  { at: 9, d: "I'm going to help you. Tell me the address where you are.", panic: 80 },
+  { at: 13, c: "Four-twelve Alder Street, apartment three B, please hurry!", panic: 78, reveal: ["f_address"] },
+  { at: 18, d: "412 Alder, apartment 3B. Help is on the way. Is she awake at all?", panic: 70 },
+  { at: 22, c: "No, she won't wake up, she doesn't answer when I shake her.", panic: 72, reveal: ["f_conscious"] },
+  { at: 27, d: "Is her chest moving? Is she breathing normally?", panic: 66 },
+  { at: 31, c: "She's making these gasping sounds, like snoring, but not really breathing...", panic: 70, reveal: ["f_breathing"] },
+  { at: 37, d: "Okay, you're doing great. Get her flat on her back on the floor.", panic: 58, give: ["i_floor"] },
+  { at: 41, c: "Okay, okay... she's on her back. I did it.", panic: 54 },
+  { at: 46, d: "Put your hands in the center of her chest. Push hard and fast. Count with me.", panic: 46, give: ["i_cpr"] },
+  { at: 50, c: "One, two, three, four... one, two, three, four...", panic: 44 },
+  { at: 62, d: "Keep going. Is the front door unlocked so the paramedics can get in?", panic: 40 },
+  { at: 66, c: "Her lips, her lips are turning blue! The door's locked, there's a buzzer downstairs!", panic: 58, reveal: ["f_door"] },
+  { at: 72, d: "Stay with her and keep pushing. Is anyone there who can unlock the door?", panic: 50, give: ["i_door"] },
+  { at: 77, c: "My neighbor's here, she's going down to open it. One, two, three, four...", panic: 42 },
+  { at: 85, d: "Does she have any heart problems?", panic: 38 },
+  { at: 89, c: "Yes, she has a heart condition, she takes pills for it.", panic: 38, reveal: ["f_history"] },
+  { at: 96, d: "You're doing exactly right, Frank. They're almost there. Don't stop.", panic: 28 },
+  { at: 101, c: "I hear them, I hear the sirens, they're here! Thank you, thank you so much.", panic: 22 },
+];
+
+const DEBRIEF = {
+  score: 88,
+  rank: "Senior Dispatcher",
+  timeToAddressSec: 13,
+  finalPanic: 22,
+  breakdown: [
+    { label: "Location", points: 30, max: 30, note: "found in 13s" },
+    { label: "Incident", points: 15, max: 15, note: "1/1 key facts" },
+    { label: "Patient / people", points: 15, max: 15, note: "2/2 key facts" },
+    { label: "Hazards", points: 15, max: 15, note: "asked" },
+    { label: "Instructions", points: 15, max: 15, note: "3/3 given" },
+    { label: "Caller control", points: 8, max: 10, note: "final panic 22" },
+  ],
+  summary:
+    "You confirmed the address back within 13 seconds and moved straight into CPR coaching, which brought Frank's panic down sharply. The door question came late: access should be sorted before compressions get tiring.",
+  tip: "Ask about access (locked doors, gate codes) right after confirming the address.",
+};
+
+export const DEMO_DURATION = 110;
+
+export function demoView(t: number): CallView {
+  const s = getScenario("frank");
+  const beats = BEATS.filter((b) => b.at <= t);
+  const revealed: CallView["revealed"] = [];
+  const given: string[] = [];
+  beats.forEach((b) => {
+    b.reveal?.forEach((id) => revealed.push({ id, value: s.facts.find((f) => f.id === id)!.value, at: b.at }));
+    b.give?.forEach((id) => given.push(id));
+  });
+  const ended = t >= DEMO_DURATION;
+  return {
+    id: "demo",
+    status: ended ? "ended" : beats.length ? "live" : "ringing",
+    shiftId: null,
+    scenario: publicScenario(s),
+    elapsed: Math.min(t, 104),
+    panic: beats.at(-1)?.panic ?? s.initialPanic,
+    panicSeries: [{ t: 0, panic: s.initialPanic }, ...beats.filter((b) => b.d).map((b) => ({ t: b.at, panic: b.panic }))],
+    revealed,
+    given,
+    turns: beats.map((b, i) => ({
+      id: i,
+      speaker: b.d ? "dispatcher" : "caller",
+      text: (b.d ?? b.c)!,
+      panic: b.panic,
+      latency: b.c ? 640 + ((i * 97) % 300) : null,
+    })),
+    debrief: ended ? DEBRIEF : null,
+  };
+}
