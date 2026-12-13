@@ -13,7 +13,8 @@ export async function POST(req: Request) {
   if (!params) return new Response("Invalid signature", { status: 403 });
 
   const url = new URL(req.url);
-  let callId = url.searchParams.get("callId");
+  // Phone calls pass callId in the URL; browser (Voice SDK) calls pass it as a custom param.
+  let callId = url.searchParams.get("callId") || params.callId || null;
 
   if (callId) {
     // Outbound shift call: row was created before dialing.

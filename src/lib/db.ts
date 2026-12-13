@@ -63,7 +63,7 @@ export type CallRow = {
   shift_id: string | null;
   scenario_id: string;
   phone: string | null;
-  direction: "inbound" | "outbound";
+  direction: "inbound" | "outbound" | "browser";
   status: "ringing" | "live" | "ended";
   state: CallState | null;
   score: number | null;
@@ -97,7 +97,7 @@ export async function createCall(c: {
   id: string;
   scenarioId: string;
   phone: string | null;
-  direction: "inbound" | "outbound";
+  direction: "inbound" | "outbound" | "browser";
   shiftId?: string | null;
   callSid?: string | null;
   state: CallState;
@@ -204,5 +204,12 @@ export async function shiftsToday(phone: string): Promise<number> {
   const rows = (await sql()`
     SELECT count(*)::int AS n FROM shifts
     WHERE phone = ${phone} AND created_at > now() - interval '1 day'`) as Rows<{ n: number }>;
+  return rows[0]?.n ?? 0;
+}
+
+export async function browserCallsLastMinute(): Promise<number> {
+  const rows = (await sql()`
+    SELECT count(*)::int AS n FROM calls
+    WHERE direction = 'browser' AND created_at > now() - interval '1 minute'`) as { n: number }[];
   return rows[0]?.n ?? 0;
 }

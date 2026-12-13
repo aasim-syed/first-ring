@@ -50,7 +50,21 @@ export default function Home() {
             <em className="math text-foreground">how</em> you speak. Stay calm, get the address, give instructions. An AI
             supervisor grades every call.
           </p>
-          <div className="mt-8">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Button size="lg" className="h-12 gap-2 px-5 text-base" render={<Link href="/practice" />}>
+              <span className="relative flex size-2.5">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-foreground opacity-60" />
+                <span className="relative inline-flex size-2.5 rounded-full bg-primary-foreground" />
+              </span>
+              <Phone /> Take a call now
+            </Button>
+            <Button size="lg" variant="outline" className="h-12 px-5 text-base" render={<Link href="/call/demo" />}>
+              Watch a demo call
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Right in your browser with your mic. No phone needed, works from any country.</p>
+          <div className="mt-8 border-t pt-6">
+            <p className="mb-3 text-sm text-muted-foreground">Or have us ring your phone for a full shift:</p>
             <StartShift />
           </div>
           <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">

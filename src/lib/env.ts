@@ -28,6 +28,15 @@ export const env = {
   get twilioToken() {
     return req("TWILIO_AUTH_TOKEN");
   },
+  get twilioApiKey() {
+    return req("TWILIO_API_KEY");
+  },
+  get twilioApiSecret() {
+    return req("TWILIO_API_SECRET");
+  },
+  get twimlAppSid() {
+    return req("TWILIO_TWIML_APP_SID");
+  },
   get twilioNumber() {
     return req("TWILIO_PHONE_NUMBER");
   },

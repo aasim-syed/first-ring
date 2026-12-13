@@ -1,0 +1,170 @@
+"use client";
+
+// Take a First Ring call in the browser via the Twilio Voice JS SDK.
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Loader2, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
+import { toast } from "sonner";
+import type { Call, Device } from "@twilio/voice-sdk";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { LiveCall } from "@/app/call/[id]/live-call";
+import { cn } from "cn";
+
+type Phase = "idle" | "connecting" | "live" | "ended";
+
+const PICKS = [
+  { id: undefined, label: "Surprise me" },
+  { id: "frank", label: "Frank · cardiac arrest" },
+  { id: "harold", label: "Harold · kitchen fire" },
+  { id: "jess", label: "Jess · highway crash" },
+] as const;
+
+export function BrowserCall() {
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [pick, setPick] = useState<string | undefined>(undefined);
+  const [callId, setCallId] = useState<string | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const device = useRef<Device | null>(null);
+  const call = useRef<Call | null>(null);
+
+  useEffect(() => {
+    if (phase !== "live") return;
+    const t = setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [phase]);
+
+  useEffect(() => () => device.current?.destroy(), []);
+
+  async function answer() {
+    setPhase("connecting");
+    setSeconds(0);
+    try {
+      await navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().forEach((t) => t.stop()));
+      const res = await fetch("/api/browser-call", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scenario: pick }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Couldn't start the call");
+
+      const { Device } = await import("@twilio/voice-sdk");
+      device.current?.destroy();
+      const d = new Device(data.token, { codecPreferences: ["opus", "pcmu"] as never, closeProtection: true });
+      device.current = d;
+
+      const c = await d.connect({ params: { callId: data.callId } });
+      call.current = c;
+      setCallId(data.callId);
+      c.on("accept", () => setPhase("live"));
+      c.on("disconnect", () => setPhase("ended"));
+      c.on("cancel", () => setPhase("ended"));
+      c.on("error", (e: { message?: string }) => {
+        toast.error(e?.message ?? "Call error");
+        setPhase("ended");
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Couldn't start the call";
+      toast.error(msg.includes("Permission") || msg.includes("NotAllowed") ? "Microphone access is needed to take the call." : msg);
+      setPhase("idle");
+    }
+  }
+
+  function hangUp() {
+    call.current?.disconnect();
+    setPhase("ended");
+  }
+
+  function toggleMute() {
+    const next = !muted;
+    call.current?.mute(next);
+    setMuted(next);
+  }
+
+  const mmss = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+
+  if (phase === "idle") {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap gap-2">
+          {PICKS.map((p) => (
+            <button
+              key={p.label}
+              onClick={() => setPick(p.id)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-sm transition-colors",
+                pick === p.id ? "border-m-blue bg-m-blue/15 text-foreground" : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <div>
+          <Button size="lg" className="h-12 gap-2 px-5 text-base" onClick={answer}>
+            <span className="relative flex size-2.5">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-foreground opacity-60" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-primary-foreground" />
+            </span>
+            <Phone /> Answer a call in your browser
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Uses your microphone · about 2 minutes · works from any country.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <AnimatePresence>
+        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
+          <Card className="border-m-red/30 bg-card/80 backdrop-blur">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="flex items-center gap-3">
+                {phase === "connecting" ? (
+                  <Loader2 className="size-5 animate-spin text-m-yellow" />
+                ) : phase === "live" ? (
+                  <span className="relative flex size-3">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-m-red opacity-75" />
+                    <span className="relative inline-flex size-3 rounded-full bg-m-red" />
+                  </span>
+                ) : (
+                  <PhoneOff className="size-5 text-muted-foreground" />
+                )}
+                <span className="font-medium">
+                  {phase === "connecting" ? "Connecting…" : phase === "live" ? "On the line" : "Call ended"}
+                </span>
+                {phase !== "connecting" && <span className="font-mono text-muted-foreground tabular-nums">{mmss}</span>}
+              </div>
+              <div className="flex gap-2">
+                {phase === "live" && (
+                  <>
+                    <Button variant="outline" onClick={toggleMute}>
+                      {muted ? <MicOff /> : <Mic />} {muted ? "Unmute" : "Mute"}
+                    </Button>
+                    <Button variant="destructive" onClick={hangUp}>
+                      <PhoneOff /> Hang up
+                    </Button>
+                  </>
+                )}
+                {phase === "ended" && (
+                  <Button
+                    onClick={() => {
+                      setCallId(null);
+                      setPhase("idle");
+                    }}
+                  >
+                    <Phone /> Take another call
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </AnimatePresence>
+      {callId && <LiveCall key={callId} id={callId} />}
+    </div>
+  );
+}
