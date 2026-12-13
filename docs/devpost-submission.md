@@ -64,3 +64,51 @@ twilio, conversationrelay, twilio-voice-sdk, groq, nextjs, vercel, neon, postgre
 
 ## Video
 _(YouTube link, under 3 minutes, live call in the first 10–15 seconds)_
+
+---
+
+## Additional info page (for judges): prepared answers
+
+| Field | Answer |
+|---|---|
+| Submitter country of residence | India |
+| Age of majority / eligible jurisdiction | ✔ / ✔ (both true) |
+| Track | Track 2: The Voice-First NPC |
+| New or existed before Dec 1, 2026? | New: built during the submission period |
+| Public code repository | https://github.com/aasim-syed/first-ring |
+| Working demo URL | https://first-ring-theta.vercel.app |
+| Submitter type | Individual |
+| Org name | (leave blank) |
+| Do you work for Twilio? | No |
+| Architectural diagram | upload `docs/architecture.png` (to be made) |
+
+**Phone number / trigger for judges** (update once the number is bought):
+```
+Phone: +1 XXX XXX XXXX: call it and answer as the 911 dispatcher.
+No phone / outside the US? Take the call in your browser: https://first-ring-theta.vercel.app/practice
+(no login needed; allow the microphone; each call is about 2 minutes)
+```
+
+**Testing instructions:**
+```
+1. Open https://first-ring-theta.vercel.app/practice (or call the number above).
+2. Pick a caller (or "Surprise me") and answer. After the training disclaimer, say:
+   "911, what's the address of your emergency?"
+3. Work the call: get the location, find out what happened, ask about hazards, give instructions.
+   Calm, one-at-a-time questions lower the caller's panic; rushing raises it.
+4. Watch the live dispatch board fill in; when you hang up, the AI supervisor debrief appears.
+No credentials needed. A silent replay is at /call/demo.
+```
+
+**How the project meets the main technology requirement:**
+```
+- Twilio ConversationRelay: real-time voice for every AI caller (speech-to-text, text-to-speech per character voice, barge-in/interruptions, DTMF). Our server streams LLM tokens back over the ConversationRelay WebSocket.
+- Twilio Voice JavaScript SDK + TwiML App: judges and trainees anywhere can take a call from the browser.
+- Programmable Voice REST API: outbound calls for "shift mode" (your phone rings with the next emergency).
+- TwiML <Connect action>, status callbacks: close out each call and trigger the AI supervisor debrief.
+- Programmable Messaging (SMS): debrief text after each call.
+- TwiML <Gather input="speech"> fallback mode.
+LLM: Groq (OpenAI-compatible). Hosting: Vercel. DB: Neon Postgres.
+```
+
+**How much did this hackathon help you develop new skills?** → pick the highest option you honestly feel.
