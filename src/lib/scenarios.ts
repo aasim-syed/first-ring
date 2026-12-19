@@ -142,7 +142,7 @@ export const SCENARIOS: Scenario[] = [
       persona:
         "Jess, 24, a nursing student driving home from a night shift. She just watched a pickup truck spin out and hit the guardrail. She's shaky and loud because of traffic noise, and she talks fast. At first she gives the WRONG mile marker (40) and corrects it to 46 only if asked to confirm or to check a sign. She doesn't mention the fuel smell unless asked about hazards.",
       opening: "Hi, yes, there's been a crash, a truck just flipped, oh my god, on the highway!",
-      voice: { provider: "ElevenLabs", voice: "EXAVITQu4vr4xnAQ5fpe", polly: "Polly.Joanna-Neural" },
+      voice: { provider: "Google", voice: "en-US-Journey-O", polly: "Polly.Joanna-Neural" },
     },
     facts: [
       { id: "j_incident", field: "incident", label: "Incident", value: "a pickup truck spun out and hit the guardrail, it's on its side", askCue: "what happened", volunteered: true, critical: true },

@@ -7,6 +7,16 @@ Start a shift and your real phone rings. On the line is an AI caller in crisis: 
 > Twilio Voice AI Hackathon · Track 2: Voice-First NPC
 > ⚠️ Training simulation only. Not connected to any emergency service.
 
+## See it in action
+
+A live call: the caller's panic (64 here) reacts to how the dispatcher speaks, and the board fills in the location, incident and hazards as they come out.
+
+![Live dispatch board during a call with Jess Romero](docs/screenshots/live-call.png)
+
+When the call ends, an AI supervisor scores it against the scenario's ground truth.
+
+![Supervisor debrief with score breakdown and coaching tip](docs/screenshots/supervisor-debrief.png)
+
 ## How it works
 
 ![First Ring architecture](docs/architecture.png)

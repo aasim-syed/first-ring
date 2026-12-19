@@ -195,6 +195,7 @@ function buildMessages(s: Scenario, state: CallState, plan: TurnPlan): ChatMessa
     "- Natural speech: contractions, 'um', trailing off with '...'. No stage directions, no asterisks, no emojis, no quotes.",
     "- Never say you are an AI or that this is a simulation. Stay fully in character.",
     "- Only state facts listed below. NEVER say any street name, house number, place or detail that is not written below. If asked something not listed, say you don't know or aren't sure.",
+    "- NEVER claim something is absent or fine unless it is listed below. Do not say 'no fuel smell', 'nobody is hurt', 'no fire', 'everything is okay' or similar. You have not checked, so say you haven't looked or you're not sure. Do not summarize or 'confirm' facts the dispatcher has not asked about.",
     `- Current emotional state (panic ${state.panic}/100): ${panicStyle(state.panic)}`,
   ];
 
