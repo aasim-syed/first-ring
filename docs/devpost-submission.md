@@ -31,7 +31,7 @@ While you talk, a **live dispatch board** fills in: transcript, a 3D city with t
 **Responsible by design:** every call opens with a training disclaimer, and if anyone signals a *real* emergency, the character drops immediately and tells them to hang up and dial their local emergency number.
 
 ### How we built it
-- **Twilio Voice:** ConversationRelay for real-time speech-to-text, text-to-speech and barge-in; the Voice JS SDK so anyone can take a call from the browser; outbound calls for "shift mode"; status callbacks and `<Connect action>` to close out calls; a `<Gather>` speech fallback.
+- **Twilio Voice:** ConversationRelay for real-time speech-to-text, text-to-speech and barge-in; the Voice JS SDK so anyone can take a call from the browser; outbound calls for "shift mode"; status callbacks and `<Connect action>` to close out calls; a `<Gather>` speech fallback; optional SMS debrief.
 - **Scenario engine (the core idea):** *the engine owns the truth, the LLM owns the acting.* Each scenario is a "bible" of ground-truth facts with reveal conditions, a panic model and timed events. A fast LLM pass classifies what the dispatcher asked and their tone; deterministic rules decide which facts unlock and how panic moves; only then does the caller LLM generate a reply, and it only ever sees the facts it's allowed to say. This prevents made-up addresses and keeps scoring fair.
 - **LLM:** Groq (`qwen3.8-27b`, ~150 ms per completion) with automatic fallback across models.
 - **App:** Next.js 16 on Vercel (Fluid Compute WebSockets for ConversationRelay), Neon Postgres, shadcn/ui, react-three-fiber, with a 3Blue1Brown-inspired visual style.
@@ -107,7 +107,7 @@ No credentials needed. A silent replay is at /call/demo.
 - Twilio Voice JavaScript SDK + TwiML App: judges and trainees anywhere can take a call from the browser.
 - Programmable Voice REST API: outbound calls for "shift mode" (your phone rings with the next emergency).
 - TwiML <Connect action>, status callbacks: close out each call and trigger the AI supervisor debrief.
-- Programmable Messaging (SMS): debrief text after each call.
+- Programmable Messaging (SMS): optional debrief text after each call (off while on a trial account; the debrief always appears on the web dashboard).
 - TwiML <Gather input="speech"> fallback mode.
 LLM: Groq (OpenAI-compatible). Hosting: Vercel. DB: Neon Postgres.
 ```

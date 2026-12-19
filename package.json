@@ -12,7 +12,8 @@
     "check": "tsx --env-file-if-exists=.env.local scripts/check.ts",
     "typecheck": "next typegen && tsc --noEmit",
     "sim": "tsx --env-file-if-exists=.env.local scripts/sim.ts",
-    "chat": "tsx --env-file-if-exists=.env.local scripts/chat.ts"
+    "chat": "tsx --env-file-if-exists=.env.local scripts/chat.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

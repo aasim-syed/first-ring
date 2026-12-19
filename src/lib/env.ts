@@ -62,7 +62,8 @@ export const env = {
     return req("APP_SECRET");
   },
   get skipSignature() {
-    return process.env.SKIP_TWILIO_SIGNATURE === "1";
+    // Never honoured in production, so a stray env var can't open the webhooks.
+    return process.env.SKIP_TWILIO_SIGNATURE === "1" && process.env.NODE_ENV !== "production";
   },
   get sendSms() {
     return process.env.SEND_SMS !== "0";

@@ -31,24 +31,24 @@ Phone ⇄ Twilio number ── TwiML <Connect><ConversationRelay> ──► wss:
                                        │ timed events · scoring                               │
                                        └──────┬──────────────────────────────┬────────────────┘
                                               ▼                              ▼
-                              Groq llama-3.1-8b (analyse what the     Groq llama-3.3-70b (play the
+                              Groq qwen3.8-27b (analyse what the      Groq qwen3.8-27b (play the
                               dispatcher said: facts asked, tone)      caller, streamed token-by-token)
                                               │
                          Neon Postgres (calls, turns, state) ──► Live dispatch board (Next.js + shadcn + three.js)
                                               │
-                         Twilio REST: outbound shift calls · SMS debrief
+                         Twilio REST: outbound shift calls · SMS debrief (optional)
 ```
 
 **The engine owns the truth, the LLM owns the acting.** The caller model only ever sees facts the dispatcher has actually asked for, so it can't make up an address or reveal a hazard early, and scoring is fair.
 
-**Twilio features used:** ConversationRelay (real-time voice), outbound calls (shift mode), status callbacks, `<Connect action>` hand-back, SMS, DTMF, and a `<Gather>` speech fallback.
+**Twilio features used:** ConversationRelay (real-time voice), outbound calls (shift mode), status callbacks, `<Connect action>` hand-back, DTMF, a `<Gather>` speech fallback, the Voice JS SDK (browser calling) and an *optional* SMS debrief (`SEND_SMS=1`; off on trial accounts).
 
 ## Stack (all free tiers)
 
 | | |
 |---|---|
 | Voice | Twilio ConversationRelay (or `<Gather>` fallback on trial accounts) |
-| LLM | Groq (OpenAI-compatible, very low latency) |
+| LLM | Groq `qwen3.8-27b` (OpenAI-compatible, very low latency), with automatic model fallback |
 | App + WebSockets | Next.js 16 on Vercel (Fluid Compute WebSockets) |
 | DB | Neon Postgres |
 | UI | shadcn/ui, Tailwind v4, react-three-fiber, motion; 3Blue1Brown-inspired |
