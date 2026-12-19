@@ -65,8 +65,8 @@
 <rect x="340" y="640" width="360" height="100" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
 <rect x="356" y="666" width="48" height="48" rx="9" fill="#F22F46"/>
 <g transform="translate(380 690)"><path d="M-13-9h26v15H-3l-6 6v-6h-4z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></g>
-<text x="420" y="685" font-size="16" font-weight="700" fill="#232F3E">Messaging (SMS)</text>
-<text x="420" y="706" font-size="13" fill="#5A6B7B">supervisor debrief text</text>
+<text x="420" y="685" font-size="16" font-weight="700" fill="#232F3E">Messaging (SMS), optional</text>
+<text x="420" y="706" font-size="13" fill="#5A6B7B">debrief text · off until number registered</text>
 <rect x="340" y="770" width="360" height="110" rx="10" fill="#fff" stroke="#D5DBE1" stroke-width="1.5" filter="url(#sh)"/>
 <rect x="356" y="801" width="48" height="48" rx="9" fill="#F22F46"/>
 <g transform="translate(380 825)"><path d="M-13 0h4l3-8 4 16 4-12 3 6h8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>
@@ -170,7 +170,7 @@
 <circle cx="483" cy="1066" r="13" fill="#232F3E"/><text x="483" y="1071" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">6</text>
 <text x="502" y="1071" font-size="13.5" fill="#232F3E">Turns + state saved</text>
 <circle cx="913" cy="1066" r="13" fill="#232F3E"/><text x="913" y="1071" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">7</text>
-<text x="932" y="1071" font-size="13.5" fill="#232F3E">Call ends → debrief SMS</text>
+<text x="932" y="1071" font-size="13.5" fill="#232F3E">Call ends → debrief saved (+ optional SMS)</text>
 <circle cx="1343" cy="1066" r="13" fill="#232F3E"/><text x="1343" y="1071" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">8</text>
 <text x="1362" y="1071" font-size="13.5" fill="#232F3E">Board updates live</text>
 <text x="40" y="1104" font-size="12.5" fill="#5A6B7B">Safety: spoken training disclaimer on every call · real-emergency phrases break character and direct the caller to their local emergency number · per-call time cap and rate limits.</text>

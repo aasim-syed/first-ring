@@ -89,7 +89,7 @@ node(56, 760, 208, 120, "user", C.users, "Dispatch board", ["live view while", "
 node(340, 175, 360, 150, "wave", C.twilio, "ConversationRelay", ["Speech-to-text · per-character voices", "barge-in · DTMF"]);
 node(340, 350, 360, 120, "hook", C.twilio, "Programmable Voice", ["TwiML webhooks · status callbacks", "outbound calls (REST API)"]);
 node(340, 500, 360, 110, "browser", C.twilio, "Voice JS SDK + TwiML App", ["browser calls → same TwiML"]);
-node(340, 640, 360, 100, "sms", C.twilio, "Messaging (SMS)", ["supervisor debrief text"]);
+node(340, 640, 360, 100, "sms", C.twilio, "Messaging (SMS), optional", ["debrief text · off until number registered"]);
 node(340, 770, 360, 110, "wave", C.twilio, "<Gather> speech fallback", ["trial-friendly mode"]);
 
 // ---------- Vercel ----------
@@ -140,7 +140,7 @@ const steps = [
   ["4", "Engine runs the turn"],
   ["5", "Analyze → reveal rules → caller reply"],
   ["6", "Turns + state saved"],
-  ["7", "Call ends → debrief SMS"],
+  ["7", "Call ends → debrief saved (+ optional SMS)"],
   ["8", "Board updates live"],
 ];
 out.push(`<line x1="40" y1="1005" x2="${W - 40}" y2="1005" stroke="#E3E8ED"/>`);
