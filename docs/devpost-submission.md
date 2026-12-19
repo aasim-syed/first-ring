@@ -80,11 +80,12 @@ _(YouTube link, under 3 minutes, live call in the first 10–15 seconds)_
 | Submitter type | Individual |
 | Org name | (leave blank) |
 | Do you work for Twilio? | No |
-| Architectural diagram | upload `docs/architecture.png` (to be made) |
+| Architectural diagram | upload `docs/architecture.png` |
+| Gallery screenshots | upload `docs/screenshots/live-call.png` and `docs/screenshots/supervisor-debrief.png` |
 
-**Phone number / trigger for judges** (update once the number is bought):
+**Phone number / trigger for judges:**
 ```
-Phone: +1 XXX XXX XXXX: call it and answer as the 911 dispatcher.
+Phone: +1 (656) 259-8412: call it and answer as the 911 dispatcher.
 No phone / outside the US? Take the call in your browser: https://first-ring-theta.vercel.app/practice
 (no login needed; allow the microphone; each call is about 2 minutes)
 ```
