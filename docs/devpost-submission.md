@@ -60,7 +60,7 @@ twilio, conversationrelay, twilio-voice-sdk, groq, nextjs, vercel, neon, postgre
 ## Try it out (links)
 - Live app: https://first-ring-theta.vercel.app  (Take a call: /practice · Demo replay: /call/demo)
 - Code: https://github.com/aasim-syed/first-ring
-- Phone number for judges: _(add after the promo code upgrade)_
+- Phone number for judges: +1 (656) 259-8412
 
 ## Video
 _(YouTube link, under 3 minutes, live call in the first 10–15 seconds)_
