@@ -116,6 +116,8 @@ After pulling these features run `pnpm db:migrate` (adds `calls.player_id` and t
 - **Weak-spot coaching**: the practice page suggests the caller that trains your weakest skill.
 - **Trainer dashboard** (`/trainer`): create a team code; trainees join with a nickname; a private link shows each trainee's scores, trend and weakest skill.
 
+Check your Twilio balance any time with `pnpm balance` (exits 1 below `BALANCE_WARN`, default $5).
+
 ### Local dev with ConversationRelay
 Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (port 8081), expose it and the app with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8081`), and set `RELAY_WS_URL` + `PUBLIC_BASE_URL`.
 
