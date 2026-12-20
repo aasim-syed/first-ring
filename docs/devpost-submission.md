@@ -35,6 +35,7 @@ While you talk, a **live dispatch board** fills in: transcript, a 3D city with t
 - **Scenario engine (the core idea):** *the engine owns the truth, the LLM owns the acting.* Each scenario is a "bible" of ground-truth facts with reveal conditions, a panic model and timed events. A fast LLM pass classifies what the dispatcher asked and their tone; deterministic rules decide which facts unlock and how panic moves; only then does the caller LLM generate a reply, and it only ever sees the facts it's allowed to say. This prevents made-up addresses and keeps scoring fair.
 - **Multilingual (optional):** with `AUTO_LANGUAGE=1`, Deepgram `multi` speech-to-text tags each utterance; when the dispatcher switches to Spanish, French, Hindi or German the caller switches voice and answers in that language, including the safety disclaimer.
 - **Alive on the line:** the caller escalates and eventually hangs up if you go silent, can cut in when you ramble (experimental), and scenario sounds (smoke alarm, siren) play over the call (experimental). Trainees can opt in to share a finished call on a public Best calls page.
+- **Reasons to call back:** a daily challenge (same hard caller for everyone, nickname leaderboard, three attempts) and a public Best calls page to replay and try to beat.
 - **LLM:** Groq (`qwen3.8-27b`, ~150 ms per completion) with automatic fallback across models.
 - **App:** Next.js 16 on Vercel (Fluid Compute WebSockets for ConversationRelay), Neon Postgres, shadcn/ui, react-three-fiber, with a 3Blue1Brown-inspired visual style.
 

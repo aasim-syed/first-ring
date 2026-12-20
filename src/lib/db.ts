@@ -48,6 +48,10 @@ CREATE INDEX IF NOT EXISTS calls_shift_idx ON calls (shift_id);
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS calls_public_idx ON calls (score DESC) WHERE is_public;
 
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS daily_key TEXT;
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS player TEXT;
+CREATE INDEX IF NOT EXISTS calls_daily_idx ON calls (daily_key, score DESC) WHERE daily_key IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS turns (
   id          BIGSERIAL PRIMARY KEY,
   call_id     TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
@@ -104,11 +108,13 @@ export async function createCall(c: {
   shiftId?: string | null;
   callSid?: string | null;
   state: CallState;
+  dailyKey?: string | null;
+  player?: string | null;
 }) {
   await sql()`
-    INSERT INTO calls (id, call_sid, shift_id, scenario_id, phone, direction, state)
+    INSERT INTO calls (id, call_sid, shift_id, scenario_id, phone, direction, state, daily_key, player)
     VALUES (${c.id}, ${c.callSid ?? null}, ${c.shiftId ?? null}, ${c.scenarioId},
-            ${c.phone}, ${c.direction}, ${JSON.stringify(c.state)}::jsonb)`;
+            ${c.phone}, ${c.direction}, ${JSON.stringify(c.state)}::jsonb, ${c.dailyKey ?? null}, ${c.player ?? null})`;
 }
 
 export async function getCall(id: string): Promise<CallRow | null> {
@@ -232,4 +238,24 @@ export async function publicCalls(limit = 24): Promise<PublicCall[]> {
   return (await sql()`
     SELECT id, scenario_id, score, debrief->>'rank' AS rank, state->>'difficulty' AS difficulty, created_at
     FROM calls WHERE is_public ORDER BY score DESC, created_at DESC LIMIT ${limit}`) as PublicCall[];
+}
+
+export type DailyEntry = { player: string; score: number; id: string };
+
+/** Each player's best finished score for the day, highest first. */
+export async function dailyLeaderboard(key: string, limit = 10): Promise<DailyEntry[]> {
+  return (await sql()`
+    SELECT player, score, id FROM (
+      SELECT DISTINCT ON (player) player, score, id, created_at
+      FROM calls
+      WHERE daily_key = ${key} AND status = 'ended' AND score IS NOT NULL AND player IS NOT NULL
+      ORDER BY player, score DESC, created_at ASC
+    ) best ORDER BY score DESC, created_at ASC LIMIT ${limit}`) as DailyEntry[];
+}
+
+/** Attempts a player has already made today (limits farming the board). */
+export async function dailyAttempts(key: string, player: string): Promise<number> {
+  const rows = (await sql()`
+    SELECT count(*)::int AS n FROM calls WHERE daily_key = ${key} AND lower(player) = lower(${player})`) as { n: number }[];
+  return rows[0]?.n ?? 0;
 }

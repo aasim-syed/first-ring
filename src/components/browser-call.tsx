@@ -16,10 +16,11 @@ type Phase = "idle" | "connecting" | "live" | "ended";
 
 const PICK_OPTIONS = [{ id: undefined, label: "Surprise me" }, ...PICKS] as { id: string | undefined; label: string }[];
 
-export function BrowserCall() {
+export function BrowserCall({ daily = false }: { daily?: boolean }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [pick, setPick] = useState<string | undefined>(undefined);
   const [difficulty, setDifficulty] = useState<string>("normal");
+  const [player, setPlayer] = useState("");
   const [callId, setCallId] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -33,8 +34,12 @@ export function BrowserCall() {
   }, [phase]);
 
   useEffect(() => () => device.current?.destroy(), []);
+  useEffect(() => {
+    if (daily) setPlayer(localStorage.getItem("fr-player") ?? "");
+  }, [daily]);
 
   async function answer() {
+    if (daily) localStorage.setItem("fr-player", player);
     setPhase("connecting");
     setSeconds(0);
     try {
@@ -42,7 +47,7 @@ export function BrowserCall() {
       const res = await fetch("/api/browser-call", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scenario: pick, difficulty }),
+        body: JSON.stringify(daily ? { daily: true, player } : { scenario: pick, difficulty }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Couldn't start the call");
@@ -85,7 +90,19 @@ export function BrowserCall() {
   if (phase === "idle") {
     return (
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
+        {daily && (
+          <label className="flex max-w-sm flex-col gap-1 text-sm text-muted-foreground">
+            Your nickname (shown on the leaderboard)
+            <input
+              value={player}
+              onChange={(e) => setPlayer(e.target.value)}
+              maxLength={20}
+              placeholder="e.g. NightOwl"
+              className="rounded-md border bg-background px-3 py-2 text-base text-foreground"
+            />
+          </label>
+        )}
+        <div className={cn("flex flex-wrap gap-2", daily && "hidden")}>
           {PICK_OPTIONS.map((p) => (
             <button
               key={p.label}
@@ -99,7 +116,7 @@ export function BrowserCall() {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Difficulty">
+        <div className={cn("flex flex-wrap items-center gap-2", daily && "hidden")} role="group" aria-label="Difficulty">
           <span className="text-sm text-muted-foreground">Difficulty</span>
           {DIFFICULTY_PICKS.map((d) => (
             <button
@@ -115,12 +132,12 @@ export function BrowserCall() {
           ))}
         </div>
         <div>
-          <Button size="lg" className="h-12 gap-2 px-5 text-base" onClick={answer}>
+          <Button size="lg" className="h-12 gap-2 px-5 text-base" onClick={answer} disabled={daily && player.trim().length < 2}>
             <span className="relative flex size-2.5">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-foreground opacity-60" />
               <span className="relative inline-flex size-2.5 rounded-full bg-primary-foreground" />
             </span>
-            <Phone /> Answer a call in your browser
+            <Phone /> {daily ? "Take today's challenge" : "Answer a call in your browser"}
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">Uses your microphone · about 2 minutes · works from any country.</p>
