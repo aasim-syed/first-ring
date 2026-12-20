@@ -3,7 +3,7 @@
 // Take a First Ring call in the browser via the Twilio Voice JS SDK.
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Loader2, Mic, MicOff, Phone, PhoneOff } from "lucide-react";
+import { Keyboard, Loader2, Mic, MicOff, Phone, PhoneOff, Send } from "lucide-react";
 import { toast } from "sonner";
 import type { Call, Device } from "@twilio/voice-sdk";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,14 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
   const [difficulty, setDifficulty] = useState<string>("normal");
   const [player, setPlayer] = useState("");
   const [callId, setCallId] = useState<string | null>(null);
+  /** Accessible mode: type instead of speaking (no microphone). */
+  const [textMode, setTextMode] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [sending, setSending] = useState(false);
+  /** Trainer dashboard: optional team code (+ the nickname field below). */
+  const [team, setTeam] = useState("");
+  /** The caller who hung up is ringing back. */
+  const [redial, setRedial] = useState<{ id: string; sec: number } | null>(null);
   /** A trainer-made caller, from a /practice?c=<id> link. */
   const [custom, setCustom] = useState<{ id: string; title: string; name: string; incident: string } | null>(null);
   const [muted, setMuted] = useState(false);
@@ -37,9 +45,18 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
   }, [phase]);
 
   useEffect(() => () => device.current?.destroy(), []);
+
   useEffect(() => {
-    if (daily) setPlayer(localStorage.getItem("fr-player") ?? "");
-  }, [daily]);
+    // Restore saved choices after hydration (browser-only storage and URL).
+    queueMicrotask(() => {
+      const q = new URLSearchParams(window.location.search);
+      const s = q.get("s");
+      if (s && PICKS.some((p) => p.id === s)) setPick(s);
+      const t = q.get("team") ?? localStorage.getItem("fr-team");
+      if (t) setTeam(t.toUpperCase());
+      setPlayer(localStorage.getItem("fr-player") ?? "");
+    });
+  }, []);
 
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("c");
@@ -50,23 +67,84 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
       .catch(() => {});
   }, [daily]);
 
-  async function answer() {
-    if (daily) localStorage.setItem("fr-player", player);
+  // After a call ends: did the caller hang up? If so they ring back in a few seconds.
+  useEffect(() => {
+    if (phase !== "ended" || !callId) return;
+    let alive = true;
+    let tries = 0;
+    const check = async () => {
+      const r = await fetch(`/api/calls/${callId}`, { cache: "no-store" }).catch(() => null);
+      if (r?.ok) {
+        const v = await r.json();
+        if (v.callback) return alive && setRedial({ id: callId, sec: 6 });
+        if (v.debrief) return;
+      }
+      if (alive && ++tries < 8) setTimeout(check, 1500);
+    };
+    check();
+    return () => {
+      alive = false;
+    };
+  }, [phase, callId]);
+
+  useEffect(() => {
+    if (!redial) return;
+    if (redial.sec <= 0) {
+      const id = redial.id;
+      queueMicrotask(() => {
+        setRedial(null);
+        void answer({ callbackOf: id });
+      });
+      return;
+    }
+    const t = setTimeout(() => setRedial((r) => r && { ...r, sec: r.sec - 1 }), 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [redial]);
+
+  async function sendTyped() {
+    const text = typed.trim();
+    if (!text || !callId || sending) return;
+    setSending(true);
+    setTyped("");
+    try {
+      const res = await fetch(`/api/calls/${callId}/turn`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+      const data = await res.json();
+      if (!res.ok && !data.end) throw new Error(data.error ?? "Couldn't send that");
+      if (data.end || res.status === 409) setPhase("ended");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't send that");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function answer(opts: { callbackOf?: string } = {}) {
+    if (daily || team) localStorage.setItem("fr-player", player);
+    if (team) localStorage.setItem("fr-team", team);
     setPhase("connecting");
     setSeconds(0);
     try {
-      await navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().forEach((t) => t.stop()));
+      if (!textMode) await navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().forEach((t) => t.stop()));
       const res = await fetch("/api/browser-call", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          daily
-            ? { daily: true, player, playerId: getPlayerId() }
-            : { scenario: pick, difficulty, custom: custom?.id, playerId: getPlayerId() },
-        ),
+        body: JSON.stringify({
+          ...(daily ? { daily: true } : { scenario: pick, difficulty, custom: custom?.id }),
+          ...(daily || team ? { player } : {}),
+          ...(team ? { team } : {}),
+          ...(textMode ? { text: true } : {}),
+          ...(opts.callbackOf ? { callbackOf: opts.callbackOf } : {}),
+          playerId: getPlayerId(),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Couldn't start the call");
+      if (data.text) {
+        setCallId(data.callId);
+        setPhase("live");
+        return;
+      }
 
       const { Device } = await import("@twilio/voice-sdk");
       device.current?.destroy();
@@ -91,6 +169,7 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
   }
 
   function hangUp() {
+    if (textMode && callId) void fetch(`/api/calls/${callId}/end`, { method: "POST" });
     call.current?.disconnect();
     setPhase("ended");
   }
@@ -153,16 +232,36 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Options">
+          <button
+            onClick={() => setTextMode((v) => !v)}
+            aria-pressed={textMode}
+            className={cn("flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors", textMode ? "border-m-green bg-m-green/15 text-foreground" : "text-muted-foreground hover:bg-muted")}
+          >
+            <Keyboard className="size-3.5" /> Text-only mode (no microphone)
+          </button>
+          <input
+            value={team}
+            onChange={(e) => setTeam(e.target.value.toUpperCase())}
+            maxLength={6}
+            placeholder="Team code (optional)"
+            aria-label="Team code"
+            className="w-44 rounded-full border bg-background px-3 py-1 text-sm uppercase"
+          />
+          {team && !daily && (
+            <input value={player} onChange={(e) => setPlayer(e.target.value)} maxLength={20} placeholder="Your nickname" aria-label="Nickname" className="w-40 rounded-full border bg-background px-3 py-1 text-sm" />
+          )}
+        </div>
         <div>
-          <Button size="lg" className="h-12 gap-2 px-5 text-base" onClick={answer} disabled={daily && player.trim().length < 2}>
+          <Button size="lg" className="h-12 gap-2 px-5 text-base" onClick={() => answer()} disabled={(daily || !!team) && player.trim().length < 2}>
             <span className="relative flex size-2.5">
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-foreground opacity-60" />
               <span className="relative inline-flex size-2.5 rounded-full bg-primary-foreground" />
             </span>
-            <Phone /> {daily ? "Take today's challenge" : "Answer a call in your browser"}
+            {textMode ? <Keyboard /> : <Phone />} {daily ? "Take today's challenge" : textMode ? "Start a text-only call" : "Answer a call in your browser"}
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">Uses your microphone · about 2 minutes · works from any country.</p>
+        <p className="text-xs text-muted-foreground">{textMode ? "Type what you would say. The caller's replies appear on the board." : "Uses your microphone · about 2 minutes · works from any country."}</p>
       </div>
     );
   }
@@ -192,9 +291,11 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
               <div className="flex gap-2">
                 {phase === "live" && (
                   <>
-                    <Button variant="outline" onClick={toggleMute}>
-                      {muted ? <MicOff /> : <Mic />} {muted ? "Unmute" : "Mute"}
-                    </Button>
+                    {!textMode && (
+                      <Button variant="outline" onClick={toggleMute}>
+                        {muted ? <MicOff /> : <Mic />} {muted ? "Unmute" : "Mute"}
+                      </Button>
+                    )}
                     <Button variant="destructive" onClick={hangUp}>
                       <PhoneOff /> Hang up
                     </Button>
@@ -215,6 +316,41 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
           </Card>
         </motion.div>
       </AnimatePresence>
+      {redial && (
+        <Card className="border-m-red/50 bg-m-red/10">
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <span className="flex items-center gap-2 font-medium">
+              <Phone className="size-4 animate-pulse text-m-red" /> The caller is ringing back in {redial.sec}s…
+            </span>
+            <span className="flex gap-2">
+              <Button size="sm" onClick={() => setRedial((r) => r && { ...r, sec: 0 })}>Answer now</Button>
+              <Button size="sm" variant="outline" onClick={() => setRedial(null)}>Decline</Button>
+            </span>
+          </CardContent>
+        </Card>
+      )}
+      {textMode && phase === "live" && (
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void sendTyped();
+          }}
+        >
+          <input
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            maxLength={400}
+            autoFocus
+            aria-label="What you say to the caller"
+            placeholder="911, what's the address of your emergency?"
+            className="flex-1 rounded-md border bg-background px-3 py-2 text-base"
+          />
+          <Button type="submit" disabled={sending || !typed.trim()}>
+            {sending ? <Loader2 className="animate-spin" /> : <Send />} Say it
+          </Button>
+        </form>
+      )}
       {callId && <LiveCall key={callId} id={callId} />}
     </div>
   );

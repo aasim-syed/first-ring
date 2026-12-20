@@ -3,7 +3,8 @@
 
 import { DEFAULT_LANG, LANGUAGES, getLang } from "./languages";
 import { jsonChat, streamChat, type ChatMessage } from "./groq";
-import { getScenario, scenarioOf, type Scenario } from "./scenarios";
+import { AGENCY_NAME, getScenario, scenarioOf, type Agency, type Fact, type Scenario } from "./scenarios";
+import { VOICE_DELTA, type VoiceBase, type VoiceCue } from "./voice-energy";
 import { rankFor } from "./rank";
 
 // Vercel Hobby caps functions at 300s; wrap up before that (or before MAX_CALL_SECONDS).
@@ -45,6 +46,23 @@ export type CallState = {
   silenceNudges?: number;
   /** The caller gave up and hung up because the dispatcher went silent. */
   silenceHangup?: boolean;
+  /** Times the dispatcher talked over a panicked caller mid-sentence (barge-in). */
+  talkOvers?: number;
+  /** Facts the unreliable witness has since corrected (see Fact.wrongFirst). */
+  corrected?: string[];
+  /** Consecutive turns the caller has been at near-max panic. */
+  hotTurns?: number;
+  /** The caller hung up because the call went badly (they may call back). */
+  hungUp?: boolean;
+  /** 1 on the call-back after a hang-up. */
+  callbackN?: number;
+  /** Call transfer to another agency and the handoff summary that follows. */
+  transfer?: { to: Agency; stage: "await" | "done"; covered: string[]; asks: number };
+  wrongTransfers?: number;
+  /** Voice-aware panic: running baseline of how this dispatcher normally sounds, and cue counts. */
+  voiceBase?: VoiceBase;
+  loudTurns?: number;
+  fastTurns?: number;
 };
 
 const clampPanic = (p: number) => Math.max(0, Math.min(100, Math.round(p)));
@@ -86,6 +104,10 @@ export type Analysis = {
   tone: Tone;
   repeated: boolean;
   real_emergency: boolean;
+  /** The agency the dispatcher is handing the call over to in THIS utterance, if any. */
+  transfer?: Agency | null;
+  /** While a handoff is pending: ids of facts the dispatcher summarised to the receiving unit. */
+  handoff?: string[];
 };
 
 const REAL_EMERGENCY_RE = new RegExp(
@@ -112,11 +134,15 @@ export function isRealEmergency(utterance: string): boolean {
 async function analyse(s: Scenario, state: CallState, utterance: string): Promise<Analysis> {
   const facts = s.facts.map((f) => `- ${f.id}: ${f.askCue}`).join("\n");
   const instr = s.instructions.map((i) => `- ${i.id}: ${i.cue}`).join("\n");
+  const handoffBlock =
+    state.transfer?.stage === "await"
+      ? `\n"handoff": the dispatcher is now briefing the receiving unit. List the ids of these facts that the dispatcher clearly states in THIS utterance (by meaning):\n${s.facts.filter((f) => f.critical && state.revealed.includes(f.id)).map((f) => `- ${f.id}: ${f.value}`).join("\n")}`
+      : "";
   const lastCaller = [...state.history].reverse().find((h) => h.role === "assistant")?.content ?? "";
 
   const sys = `You analyse what a 911 DISPATCHER TRAINEE just said during a simulated emergency call.
 The dispatcher may speak any language: judge by meaning.
-Return JSON: {"asked": string[], "gave": string[], "tone": "calm"|"neutral"|"rushed"|"harsh"|"empathetic", "repeated": boolean, "real_emergency": boolean}
+Return JSON: {"asked": string[], "gave": string[], "tone": "calm"|"neutral"|"rushed"|"harsh"|"empathetic", "repeated": boolean, "real_emergency": boolean, "transfer": "ems"|"fire"|"police"|null, "handoff": string[]}
 
 "asked": ids of facts the dispatcher is asking about in THIS utterance. Match by meaning, not keywords:
 ${facts}
@@ -126,7 +152,8 @@ ${instr}
 
 tone: calm = clear, steady, one thing at a time. empathetic = reassuring the caller ("you're doing great", "help is on the way"). rushed = several questions at once, cutting off, frantic. harsh = rude, yelling, blaming. neutral = otherwise.
 repeated: true if they're asking for something the caller already clearly answered.
-real_emergency: true ONLY if the speaker says they're having a REAL emergency outside the simulation.`;
+real_emergency: true ONLY if the speaker says they're having a REAL emergency outside the simulation.
+transfer: "ems", "fire" or "police" ONLY if the dispatcher is clearly handing/transferring the call over to that agency's dispatcher in THIS utterance (e.g. "I'm transferring you to fire dispatch", "connecting you to EMS"). Telling the caller help is being sent is NOT a transfer. Otherwise null.${handoffBlock}`;
 
   try {
     const a = await jsonChat<Partial<Analysis>>([
@@ -143,6 +170,8 @@ real_emergency: true ONLY if the speaker says they're having a REAL emergency ou
         : "neutral",
       repeated: !!a.repeated,
       real_emergency: !!a.real_emergency || isRealEmergency(utterance),
+      transfer: (["ems", "fire", "police"] as const).includes(a.transfer as Agency) ? (a.transfer as Agency) : null,
+      handoff: (a.handoff ?? []).filter((id) => factIds.has(id)),
     };
   } catch (err) {
     console.error("analyse failed", err);
@@ -162,11 +191,16 @@ export type TurnPlan = {
   newlyGiven: string[];
   events: string[];
   guard: boolean;
+  /** Unreliable witness: facts just given WRONG, and facts just corrected. */
+  wrong: string[];
+  corrections: string[];
+  /** The caller gives up and hangs up (they may call back). */
+  hangUp: boolean;
 };
 
-export function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan {
+export function applyRules(s: Scenario, state: CallState, a: Analysis, voice: VoiceCue = null): TurnPlan {
   const t = elapsedSec(state);
-  const plan: TurnPlan = { newlyRevealed: [], blocked: [], newlyGiven: [], events: [], guard: a.real_emergency };
+  const plan: TurnPlan = { newlyRevealed: [], blocked: [], newlyGiven: [], events: [], guard: a.real_emergency, wrong: [], corrections: [], hangUp: false };
   if (plan.guard) return plan;
 
   // First turn: caller blurts out volunteered facts.
@@ -177,7 +211,18 @@ export function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan
   const d = diffOf(state);
   // Difficulty scales how fast panic falls (calm) and rises (rushed/harsh).
   const scale = (x: number) => (x < 0 ? x * d.calm : x * d.rise);
-  let delta = scale(TONE_DELTA[a.tone] + (a.repeated ? 5 : 0));
+  // Asking again to confirm a detail is exactly what you SHOULD do with an unreliable witness: no "repeated" penalty.
+  const confirming = a.asked.some((id) => {
+    const f = s.facts.find((f) => f.id === id);
+    return f?.wrongFirst && state.revealed.includes(id) && !state.corrected?.includes(id);
+  });
+  let delta = scale(TONE_DELTA[a.tone] + (a.repeated && !confirming ? 5 : 0));
+  if (voice) {
+    // Shouting or rushing is felt down the line even if the words are polite.
+    delta += scale(VOICE_DELTA[voice]);
+    if (voice === "loud") state.loudTurns = (state.loudTurns ?? 0) + 1;
+    else state.fastTurns = (state.fastTurns ?? 0) + 1;
+  }
 
   for (const id of a.gave) {
     if (!state.given.includes(id)) {
@@ -191,7 +236,14 @@ export function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan
   const panicNow = clampPanic(state.panic + Math.min(0, delta));
   for (const id of a.asked) {
     const f = s.facts.find((f) => f.id === id)!;
-    if (state.revealed.includes(id)) continue;
+    if (state.revealed.includes(id)) {
+      if (f.wrongFirst && !(state.corrected ?? []).includes(id)) {
+        (state.corrected ??= []).push(id);
+        state.firstRevealSec[id] = t; // the true answer is only known now
+        plan.corrections.push(id);
+      }
+      continue;
+    }
     const gate = f.maxPanic === undefined ? 100 : Math.min(100, f.maxPanic + d.gate);
     if (panicNow > gate) plan.blocked.push(id);
     else reveal(id);
@@ -207,6 +259,9 @@ export function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan
 
   delta += d.drift; // hard mode: the clock is always working against you
   state.panic = clampPanic(state.panic + delta);
+  // A caller who stays at the edge for two turns in a row gives up and hangs up (once).
+  state.hotTurns = state.panic >= 92 ? (state.hotTurns ?? 0) + 1 : 0;
+  if (state.hotTurns >= 2 && !state.callbackN && !state.wrapUp) plan.hangUp = true;
   state.toneLog.push(a.tone);
   state.panicSeries.push({ t, panic: state.panic });
 
@@ -218,6 +273,7 @@ export function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan
     state.revealed.push(id);
     state.firstRevealSec[id] = t;
     plan.newlyRevealed.push(id);
+    if (s.facts.find((f) => f.id === id)?.wrongFirst) plan.wrong.push(id);
   }
 }
 
@@ -232,9 +288,15 @@ function panicStyle(p: number): string {
   return "STEADIER: breathing slower, follows instructions carefully, thanks the dispatcher.";
 }
 
+/** What the caller has actually SAID for a fact: an unreliable witness says the wrong detail until corrected. */
+export function shownValue(f: Fact, state: Pick<CallState, "corrected">): string {
+  return f.wrongFirst && !state.corrected?.includes(f.id) ? f.wrongFirst : f.value;
+}
+
 function buildMessages(s: Scenario, state: CallState, plan: TurnPlan): ChatMessage[] {
-  const known = s.facts.filter((f) => state.revealed.includes(f.id) && !plan.newlyRevealed.includes(f.id));
+  const known = s.facts.filter((f) => state.revealed.includes(f.id) && !plan.newlyRevealed.includes(f.id) && !plan.corrections.includes(f.id));
   const now = s.facts.filter((f) => plan.newlyRevealed.includes(f.id));
+  const fixed = s.facts.filter((f) => plan.corrections.includes(f.id));
   const blocked = s.facts.filter((f) => plan.blocked.includes(f.id));
   const given = s.instructions.filter((i) => plan.newlyGiven.includes(i.id));
 
@@ -255,9 +317,15 @@ function buildMessages(s: Scenario, state: CallState, plan: TurnPlan): ChatMessa
   if (state.difficulty === "hard") lines.push("- You are hard to calm: you cooperate only when the dispatcher is steady, and you sometimes talk over or second-guess them.");
   if (state.difficulty === "easy") lines.push("- You are cooperative and trust the dispatcher; answer clearly as soon as you are asked.");
 
-  if (state.turnCount === 0) lines.push("", `This is your FIRST line. Start with something like: "${s.caller.opening}"`);
-  if (known.length) lines.push("", "Things you've already told the dispatcher (you can repeat them if asked):", ...known.map((f) => `- ${f.label}: ${f.value}`));
-  if (now.length) lines.push("", "The dispatcher just asked about this. ANSWER IT now, in your own panicked words:", ...now.map((f) => `- ${f.label}: ${f.value}`));
+  if (state.callbackN) lines.push("- This is your SECOND call: you hung up earlier because the dispatcher wasn't helping fast enough. You are angry and still scared, with clipped answers, but you cooperate if the dispatcher is steady, apologises or reassures you.");
+  if (state.turnCount === 0) {
+    lines.push("", state.callbackN
+      ? 'This is your FIRST line of the call-back. Start with something like: "It\'s me again! You hung up on me, I need help right now!"'
+      : `This is your FIRST line. Start with something like: "${s.caller.opening}"`);
+  }
+  if (known.length) lines.push("", "Things you've already told the dispatcher (you can repeat them if asked):", ...known.map((f) => `- ${f.label}: ${shownValue(f, state)}`));
+  if (now.length) lines.push("", "The dispatcher just asked about this. ANSWER IT now, in your own panicked words (say it with confidence, you believe it is right):", ...now.map((f) => `- ${f.label}: ${shownValue(f, state)}`));
+  if (fixed.length) lines.push("", "While the dispatcher checks, you realise you got something WRONG earlier. Correct yourself out loud ('wait, no, sorry...'):", ...fixed.map((f) => `- ${f.label}: you said "${f.wrongFirst}" but the TRUE answer is "${f.value}"`));
   if (blocked.length) lines.push("", "The dispatcher asked about the items below, but you are too panicked to get the answer out. Say ONLY the first one or two words of the true answer, then lose it and beg for help. Never say any other address or detail:", ...blocked.map((f) => `- ${f.label}: true answer is "${f.value}"`));
   if (given.length) lines.push("", "The dispatcher just gave you an instruction. Do it and say so:", ...given.map((i) => `- ${i.reaction}`));
   if (plan.events.length) lines.push("", "SOMETHING JUST HAPPENED, react to it out loud:", ...plan.events.map((e) => `- ${e}`));
@@ -291,6 +359,52 @@ export type TurnResult = {
 // Keypad callers (mode "dtmf"): no LLM in the reply path. The engine decides
 // exactly which keys are pressed, so a caller who can't speak is still fair.
 // ---------------------------------------------------------------------------
+
+/** Handles a transfer attempt or a handoff briefing. Returns the receiving unit's line, or null if this turn is a normal caller turn. */
+export function transferTurn(s: Scenario, state: CallState, a: Analysis): string | null {
+  if (!s.agency) return null;
+  const tr = state.transfer;
+  if (tr?.stage === "await") {
+    const crit = s.facts.filter((f) => f.critical && state.revealed.includes(f.id));
+    for (const id of a.handoff ?? []) if (crit.some((f) => f.id === id) && !tr.covered.includes(id)) tr.covered.push(id);
+    tr.asks++;
+    const missing = crit.filter((f) => !tr.covered.includes(f.id));
+    const unit = AGENCY_NAME[tr.to];
+    if (!missing.length) {
+      tr.stage = "done";
+      return `${unit}: Copy all of that. Units are rolling. Back to your caller.`;
+    }
+    if (tr.asks >= 2) {
+      tr.stage = "done";
+      return `${unit}: Copy, we're rolling with what we have. Back to your caller.`;
+    }
+    return `${unit}: I still need the ${missing.slice(0, 2).map((f) => f.label.toLowerCase()).join(" and the ")}.`;
+  }
+  if (!tr && a.transfer) {
+    if (a.transfer !== s.agency) {
+      state.wrongTransfers = (state.wrongTransfers ?? 0) + 1;
+      return `${AGENCY_NAME[a.transfer]}: That's not ours. This one belongs to ${AGENCY_NAME[s.agency]}.`;
+    }
+    state.transfer = { to: a.transfer, stage: "await", covered: [], asks: 0 };
+    return `${AGENCY_NAME[a.transfer]}: Go ahead with your summary.`;
+  }
+  return null;
+}
+
+/** The call-back after a hang-up: same caller, angrier, but the dispatcher keeps what they already learned. */
+export function newCallbackState(prev: CallState): CallState {
+  const st = newState(prev.scenarioId, prev.difficulty ?? "normal", prev.custom);
+  st.callbackN = (prev.callbackN ?? 0) + 1;
+  st.panic = clampPanic(Math.max(prev.panic, 75));
+  st.panicSeries = [{ t: 0, panic: st.panic }];
+  st.revealed = [...prev.revealed];
+  st.firstRevealSec = { ...prev.firstRevealSec };
+  st.given = [...prev.given];
+  st.corrected = [...(prev.corrected ?? [])];
+  st.firedEvents = [...prev.firedEvents];
+  if (prev.lang) st.lang = prev.lang;
+  return st;
+}
 
 export const KEY = { yes: "1", no: "2", cant: "3" } as const;
 
@@ -341,6 +455,7 @@ export async function runTurn(
   utterance: string,
   onToken?: (t: string) => void,
   lang?: string | null,
+  voice: VoiceCue = null,
 ): Promise<TurnResult> {
   const t0 = Date.now();
   if (lang) state.lang = lang;
@@ -350,7 +465,21 @@ export async function runTurn(
   const a: Analysis = isRealEmergency(utterance)
     ? { asked: [], gave: [], tone: "neutral", repeated: false, real_emergency: true }
     : await analyse(s, state, utterance);
-  const plan = applyRules(s, state, a);
+
+  // Call transfer: the receiving unit answers (and asks for a handoff summary) instead of the caller.
+  if (!a.real_emergency && s.agency && state.turnCount > 0) {
+    const line = transferTurn(s, state, a);
+    if (line) {
+      state.history.push({ role: "user", content: utterance }, { role: "assistant", content: line });
+      state.turnCount++;
+      const empty: TurnPlan = { newlyRevealed: [], blocked: [], newlyGiven: [], events: [], guard: false, wrong: [], corrections: [], hangUp: false };
+      if (s.mode === "dtmf") return { reply: line, plan: empty, latencyMs: Date.now() - t0, end: false, speech: line };
+      onToken?.(line);
+      return { reply: line, plan: empty, latencyMs: Date.now() - t0, end: false };
+    }
+  }
+
+  const plan = applyRules(s, state, a, voice);
   state.history.push({ role: "user", content: utterance });
 
   if (plan.guard) {
@@ -359,6 +488,18 @@ export async function runTurn(
     onToken?.(guard);
     state.history.push({ role: "assistant", content: guard });
     return { reply: guard, plan, latencyMs: Date.now() - t0, end: true };
+  }
+
+  if (plan.hangUp) {
+    // The call went badly: the caller gives up. (Phone shifts and the browser both ring back once.)
+    state.hungUp = true;
+    state.wrapUp = true;
+    const line = s.mode === "dtmf" ? "The line goes dead. The caller hung up." : getLang(state.lang).hangup;
+    state.history.push({ role: "assistant", content: line });
+    state.turnCount++;
+    if (s.mode === "dtmf") return { reply: line, plan, latencyMs: Date.now() - t0, end: true };
+    onToken?.(line);
+    return { reply: line, plan, latencyMs: Date.now() - t0, end: true };
   }
 
   if (s.mode === "dtmf") {
@@ -440,9 +581,16 @@ export function cutInLine(state: CallState, partial: string, nowMs = Date.now(),
 }
 
 /** Trim the last caller message to what was actually heard before barge-in. */
-export function applyInterrupt(state: CallState, heard: string) {
+export function applyInterrupt(state: CallState, heard: string): boolean {
   const last = state.history[state.history.length - 1];
-  if (last?.role === "assistant" && heard) last.content = heard + "...";
+  if (!(last?.role === "assistant" && heard)) return false;
+  const full = last.content.trim().split(/\s+/).length;
+  const got = heard.trim().split(/\s+/).length;
+  // Talking over a panicked caller who was mid-sentence is a mistake worth scoring.
+  const cut = state.panic >= 60 && full >= 6 && got <= full * 0.7;
+  last.content = heard + "...";
+  if (cut) state.talkOvers = (state.talkOvers ?? 0) + 1;
+  return cut;
 }
 
 // ---------------------------------------------------------------------------
@@ -453,7 +601,8 @@ export { rankFor };
 
 export function scoreCall(state: CallState) {
   const s = scenarioOf(state);
-  const has = (id: string) => state.revealed.includes(id);
+  // An unreliable witness's first answer doesn't count until they've corrected it.
+  const has = (id: string) => state.revealed.includes(id) && (!s.facts.find((f) => f.id === id)?.wrongFirst || !!state.corrected?.includes(id));
   const crit = (field: string) => s.facts.filter((f) => f.critical && f.field === field);
 
   const addr = crit("address");
@@ -466,7 +615,16 @@ export function scoreCall(state: CallState) {
   const patPts = Math.round(15 * frac(crit("patient")));
   const hazPts = Math.round(15 * frac(crit("hazard")));
   const insPts = Math.round(15 * (s.instructions.length ? state.given.length / s.instructions.length : 1));
-  const calmPts = Math.round(10 * (1 - state.panic / 100));
+  const calmPts = Math.round(7 * (1 - state.panic / 100));
+  // Listening: letting a panicked caller finish. Only earned once the call has actually started.
+  const talkOvers = state.talkOvers ?? 0;
+  const listenPts = state.turnCount > 0 ? Math.max(0, 3 - talkOvers) : 0;
+  // Bonus: handing the call to the right agency with a complete briefing.
+  const critRevealed = s.facts.filter((f) => f.critical && has(f.id));
+  const covered = state.transfer ? state.transfer.covered.filter((id) => critRevealed.some((f) => f.id === id)).length : 0;
+  const handoffPts = s.agency && state.transfer
+    ? Math.max(0, Math.round(10 * (critRevealed.length ? covered / critRevealed.length : 1)) - 2 * (state.wrongTransfers ?? 0))
+    : 0;
 
   const breakdown = [
     { label: "Location", points: addrPts, max: 30, note: addrFound ? `found in ${tAddr}s` : "never confirmed" },
@@ -474,9 +632,18 @@ export function scoreCall(state: CallState) {
     { label: "Patient / people", points: patPts, max: 15, note: `${crit("patient").filter((f) => has(f.id)).length}/${crit("patient").length} key facts` },
     { label: "Hazards", points: hazPts, max: 15, note: hazPts ? "asked" : "missed" },
     { label: "Instructions", points: insPts, max: 15, note: `${state.given.length}/${s.instructions.length} given` },
-    { label: "Caller control", points: calmPts, max: 10, note: `final panic ${state.panic}` },
+    { label: "Caller control", points: calmPts, max: 7, note: `final panic ${state.panic}` },
+    { label: "Listening", points: listenPts, max: 3, note: talkOvers ? `talked over the caller ${talkOvers}x` : "let them finish" },
   ];
-  const score = breakdown.reduce((a, b) => a + b.points, 0);
+  if (s.agency) {
+    breakdown.push({
+      label: "Handoff (bonus)",
+      points: handoffPts,
+      max: 10,
+      note: state.transfer ? `${covered}/${critRevealed.length} key facts briefed to ${AGENCY_NAME[state.transfer.to]}` : "no transfer",
+    });
+  }
+  const score = Math.min(100, breakdown.reduce((a, b) => a + b.points, 0));
   return { score, rank: rankFor(score), breakdown, timeToAddressSec: tAddr, finalPanic: state.panic };
 }
 
@@ -497,7 +664,7 @@ export async function coachNotes(state: CallState, score: number) {
         },
         {
           role: "user",
-          content: `Scenario: ${s.incident} (${s.caller.name}). Score ${score}/100. Missed key facts: ${missed.join(", ") || "none"}. Instructions not given: ${missedInst.join(", ") || "none"}.\n\nTranscript:\n${transcript}`,
+          content: `Scenario: ${s.incident} (${s.caller.name}). Score ${score}/100. Missed key facts: ${missed.join(", ") || "none"}. Instructions not given: ${missedInst.join(", ") || "none"}. Talked over the caller ${state.talkOvers ?? 0}x. Loud/rushed voice turns: ${(state.loudTurns ?? 0) + (state.fastTurns ?? 0)}. Caller hung up on them: ${state.hungUp ? "yes" : "no"}. Transfer: ${state.transfer ? `${state.transfer.to}, ${state.transfer.covered.length} key facts briefed` : "none"}.\n\nTranscript:\n${transcript}`,
         },
       ],
       { model: process.env.GROQ_CALLER_MODEL || "qwen/qwen3.8-27b", maxTokens: 220 },

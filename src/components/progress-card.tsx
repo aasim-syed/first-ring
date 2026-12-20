@@ -2,7 +2,8 @@
 
 // Streak + badge shelf for the anonymous per-browser player.
 import { useEffect, useState } from "react";
-import { Flame, Lock, Medal } from "lucide-react";
+import Link from "next/link";
+import { Flame, Lock, Medal, Target } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { BADGES } from "@/lib/badges";
 import { getPlayerId } from "@/lib/player-client";
@@ -13,6 +14,7 @@ type Me = {
   calls: number;
   best: number;
   badges: string[];
+  coach: { weak: { label: string; pct: number }; next: { id: string; name: string; reason: string } | null } | null;
 };
 
 export function ProgressCard() {
@@ -49,6 +51,16 @@ export function ProgressCard() {
             {earned.size}/{BADGES.length} badges
           </span>
         </div>
+        {me.coach?.next && (
+          <p className="flex flex-wrap items-center gap-2 rounded-md border border-m-blue/40 bg-m-blue/10 px-3 py-2 text-sm">
+            <Target className="size-4 text-m-blue" />
+            <span>
+              Your weakest skill is <span className="font-medium">{me.coach.weak.label.toLowerCase()}</span> ({me.coach.weak.pct}%). Try{" "}
+              <Link href={`/practice?s=${me.coach.next.id}`} className="font-medium underline underline-offset-2">{me.coach.next.name}</Link>:{" "}
+              {me.coach.next.reason}.
+            </span>
+          </p>
+        )}
         <ul className="flex flex-wrap gap-1.5" aria-label="Badges">
           {BADGES.map((b) => {
             const has = earned.has(b.id);

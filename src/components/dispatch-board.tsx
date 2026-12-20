@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CircleDashed, MapPin, PhoneOff, Radio, Timer, TriangleAlert } from "lucide-react";
+import { Check, CircleDashed, MapPin, PhoneOff, Radio, Timer, TriangleAlert, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,9 +65,28 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
             {s.caller.name}, {s.caller.age} · <span className="text-foreground">{incidentKnown ? s.incident : "Unknown incident"}</span>
           </span>
           {lat && (
-            <span className="font-mono text-xs text-muted-foreground" title={`${lat.count} caller turns`}>
-              latency median {lat.median}ms · p95 {lat.p95}ms
-            </span>
+            <Badge
+              variant="outline"
+              className={cn("gap-1.5 font-mono", lat.p95 <= 1200 ? "border-m-green/50 text-m-green" : lat.p95 <= 2500 ? "border-m-yellow/50 text-m-yellow" : "border-m-red/50 text-m-red")}
+              title={`Time from the dispatcher finishing to the caller's first word, over ${lat.count} turns`}
+            >
+              <Zap className="size-3" /> reply {lat.median}ms median · {lat.p95}ms p95
+            </Badge>
+          )}
+          {(view.talkOvers ?? 0) > 0 && (
+            <Badge variant="outline" className="border-m-yellow/50 text-m-yellow" title="Times you talked over the caller mid-sentence">
+              talked over {view.talkOvers}x
+            </Badge>
+          )}
+          {view.voiceCues && (view.voiceCues.loud > 0 || view.voiceCues.fast > 0) && (
+            <Badge variant="outline" className="border-m-red/50 text-m-red" title="Voice-aware panic: your volume and pace raised the caller's panic">
+              voice: {view.voiceCues.loud > 0 && `${view.voiceCues.loud} loud`}{view.voiceCues.loud > 0 && view.voiceCues.fast > 0 && " · "}{view.voiceCues.fast > 0 && `${view.voiceCues.fast} rushed`}
+            </Badge>
+          )}
+          {view.transfer && (
+            <Badge variant="outline" className="border-m-blue/50 text-m-blue">
+              {view.transfer.stage === "await" ? `briefing ${view.transfer.to.toUpperCase()}…` : `handed to ${view.transfer.to.toUpperCase()}`}
+            </Badge>
           )}
           <span className="flex items-center gap-1.5 font-mono text-lg tabular-nums">
             <Timer className="size-4 text-muted-foreground" />

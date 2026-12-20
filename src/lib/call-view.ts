@@ -17,4 +17,10 @@ export type CallView = {
   given: string[];
   turns: { id: number; speaker: "dispatcher" | "caller" | "system"; text: string; panic: number | null; latency: number | null }[];
   debrief: Debrief | null;
+  /** The caller hung up on a bad call and will ring back once. */
+  callback?: boolean;
+  /** Times the dispatcher talked over the caller; shouting / rushing cues (voice-aware panic). */
+  talkOvers?: number;
+  voiceCues?: { loud: number; fast: number };
+  transfer?: { to: string; stage: "await" | "done"; covered: number } | null;
 };

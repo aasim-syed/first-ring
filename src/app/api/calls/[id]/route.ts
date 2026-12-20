@@ -2,6 +2,7 @@
 import { getCall, getTurns } from "@/lib/db";
 import { elapsedSec } from "@/lib/engine";
 import { publicScenario, scenarioOfRow } from "@/lib/scenarios";
+import { shownValue } from "@/lib/engine";
 
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/calls/[id]">) {
@@ -24,9 +25,13 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/calls/[id]">) {
     tones: st.toneLog,
     difficulty: st.difficulty ?? "normal",
     // Only reveal fact VALUES the caller has actually said.
-    revealed: s.facts.filter((f) => st.revealed.includes(f.id)).map((f) => ({ id: f.id, value: f.value, at: st.firstRevealSec[f.id] })),
+    revealed: s.facts.filter((f) => st.revealed.includes(f.id)).map((f) => ({ id: f.id, value: shownValue(f, st), at: st.firstRevealSec[f.id] })),
     given: st.given,
     turns: turns.map((t) => ({ id: t.id, speaker: t.speaker, text: t.text, panic: t.panic, latency: t.latency_ms })),
     debrief: row.debrief,
+    callback: !!st.hungUp && !st.callbackN,
+    talkOvers: st.talkOvers ?? 0,
+    voiceCues: { loud: st.loudTurns ?? 0, fast: st.fastTurns ?? 0 },
+    transfer: st.transfer ? { to: st.transfer.to, stage: st.transfer.stage, covered: st.transfer.covered.length } : null,
   });
 }

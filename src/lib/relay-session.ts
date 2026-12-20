@@ -6,6 +6,8 @@
 // Docs: https://www.twilio.com/docs/voice/conversationrelay/websocket-messages
 
 import { addTurn, attachSid, getCall, saveState } from "./db";
+import { getVoice } from "./db";
+import { summarize, voiceCue } from "./voice-energy";
 import { applyInterrupt, cutInLine, FALLBACK_LINE, runTurn, silenceNudge, type CallState } from "./engine";
 import { eventSfx, setupSfx } from "./sfx";
 import { scenarioOf } from "./scenarios";
@@ -28,6 +30,7 @@ export function handleRelaySocket(ws: Socket) {
   let ending = false;
   let turnInFlight = false;
   let lastCutInMs = 0;
+  let lastReplyAt = 0; // when we last spoke: the dispatcher's utterance is the audio since then
   let silenceTimer: ReturnType<typeof setTimeout> | null = null;
 
   const send = (msg: object) => ws.send(JSON.stringify(msg));
@@ -135,16 +138,31 @@ export function handleRelaySocket(ws: Socket) {
           send(switchMessage(detected));
         }
 
+        // Voice-aware panic: how loudly / quickly did the dispatcher just speak? (Media Streams fork, experimental)
+        let cue = null;
+        if (env.voiceAware) {
+          try {
+            const now = Date.now();
+            const buckets = await getVoice(callId);
+            const v = voiceCue(text.split(/\s+/).length, summarize(buckets, Math.max(lastReplyAt, now - 12000), now), state.voiceBase);
+            cue = v.cue;
+            state.voiceBase = v.base;
+          } catch (err) {
+            console.error("voice cue", err); // never let audio analysis break the call
+          }
+        }
+
         const firedBefore = new Set(state.firedEvents);
         turnInFlight = true;
         let result;
         try {
-          result = await runTurn(state, text, (token) => send({ type: "text", token, last: false }), detected);
+          result = await runTurn(state, text, (token) => send({ type: "text", token, last: false }), detected, cue);
         } finally {
           turnInFlight = false;
         }
         // Keypad caller: TTS reads the keypad answer aloud (the full caption is stored as the caller's turn).
         send({ type: "text", token: result.speech ?? "", last: true });
+        lastReplyAt = Date.now();
         if (env.ambience) {
           for (const id of state.firedEvents.filter((e) => !firedBefore.has(e))) {
             const sfx = eventSfx(id);
@@ -160,7 +178,8 @@ export function handleRelaySocket(ws: Socket) {
         if (result.end) {
           ending = true;
           // Let the final line play out, then hang up via the <Connect action>.
-          setTimeout(() => send({ type: "end", handoffData: JSON.stringify({ reason: "complete" }) }), 7000);
+          const hung = !!state.hungUp;
+          setTimeout(() => send({ type: "end", handoffData: JSON.stringify({ reason: hung ? "caller_hung_up" : "complete" }) }), hung ? 4000 : 7000);
         } else {
           armSilence(result.reply.split(/\s+/).length);
         }

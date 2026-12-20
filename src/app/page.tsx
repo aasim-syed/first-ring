@@ -37,6 +37,7 @@ export default function Home() {
           <Button variant="ghost" size="sm" render={<Link href="/call/demo" />}>Watch a demo call</Button>
           <Button variant="ghost" size="sm" render={<Link href="/daily" />}>Daily challenge</Button>
           <Button variant="ghost" size="sm" render={<Link href="/create" />}>Create a caller</Button>
+          <Button variant="ghost" size="sm" render={<Link href="/trainer" />}>For trainers</Button>
           <Button variant="ghost" size="sm" render={<Link href="/best" />}>Best calls</Button>
           <Button variant="ghost" size="sm" render={<a href="https://github.com/aasim-syed/first-ring" target="_blank" rel="noreferrer" />}>GitHub</Button>
         </nav>

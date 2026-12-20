@@ -15,6 +15,10 @@ export type BadgeId =
   | "silent-signal"
   | "polyglot"
   | "off-script"
+  | "patient-ear"
+  | "caught-slip"
+  | "clean-handoff"
+  | "second-chance"
   | "streak-3"
   | "streak-7";
 
@@ -29,6 +33,10 @@ export const BADGES: { id: BadgeId; label: string; hint: string }[] = [
   { id: "silent-signal", label: "Silent signal", hint: "Score 60+ with a caller who can only use a keypad" },
   { id: "polyglot", label: "Polyglot", hint: "Score 60+ in a language other than English" },
   { id: "off-script", label: "Off script", hint: "Score 60+ on a caller a trainer wrote" },
+  { id: "patient-ear", label: "Patient ear", hint: "Never talk over a panicked caller (5+ turns)" },
+  { id: "caught-slip", label: "Caught the slip", hint: "Confirm a detail and catch a witness correcting themselves" },
+  { id: "clean-handoff", label: "Clean handoff", hint: "Transfer to the right agency and brief them on every key fact" },
+  { id: "second-chance", label: "Second chance", hint: "Win back a caller who hung up and called again (60+)" },
   { id: "streak-3", label: "3-day streak", hint: "Finish a call on 3 days in a row" },
   { id: "streak-7", label: "7-day streak", hint: "Finish a call on 7 days in a row" },
 ];

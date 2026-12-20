@@ -2,9 +2,10 @@
 // the call in their browser (no phone number needed, works worldwide).
 import twilio from "twilio";
 import { z } from "zod";
-import { browserCallsLastMinute, createCall, dailyAttempts, getCustomScenario } from "@/lib/db";
+import { browserCallsLastMinute, createCall, dailyAttempts, getCall, getCustomScenario, getTeamByCode } from "@/lib/db";
+import { cleanTeamCode } from "@/lib/coaching";
 import { DAILY_DIFFICULTY, cleanPlayer, dailyKey, dailyScenarioId } from "@/lib/daily";
-import { DIFFICULTIES, newState } from "@/lib/engine";
+import { DIFFICULTIES, newCallbackState, newState } from "@/lib/engine";
 import { env } from "@/lib/env";
 import { SCENARIOS, randomScenarioId } from "@/lib/scenarios";
 
@@ -17,6 +18,12 @@ const Body = z.object({
   custom: z.string().regex(/^c[0-9a-f]{16}$/).optional(),
   /** Anonymous per-browser id for streaks and badges. */
   playerId: z.string().uuid().optional(),
+  /** Accessible mode: the dispatcher types instead of speaking (no microphone, no Twilio call). */
+  text: z.boolean().optional(),
+  /** The caller who hung up is ringing back: id of the call they hung up on. */
+  callbackOf: z.string().uuid().optional(),
+  /** Trainer dashboard: join a team (needs a nickname in `player`). */
+  team: z.string().optional(),
 });
 
 const DAILY_ATTEMPTS = 3;
@@ -32,7 +39,13 @@ export async function POST(req: Request) {
 
   const daily = parsed.data.daily === true;
   const key = dailyKey();
-  const player = daily ? cleanPlayer(parsed.data.player) : null;
+  const team = parsed.data.team ? cleanTeamCode(parsed.data.team) : null;
+  if (parsed.data.team && !team) return Response.json({ error: "That team code doesn't look right." }, { status: 400 });
+  const player = daily || team ? cleanPlayer(parsed.data.player) : null;
+  if (team) {
+    if (!player) return Response.json({ error: "Pick a nickname (2-20 letters or numbers) to join your team." }, { status: 400 });
+    if (!(await getTeamByCode(team))) return Response.json({ error: "No team with that code." }, { status: 404 });
+  }
   if (daily) {
     if (!player) return Response.json({ error: "Pick a nickname (2-20 letters or numbers)." }, { status: 400 });
     if ((await dailyAttempts(key, player)) >= DAILY_ATTEMPTS) {
@@ -45,10 +58,25 @@ export async function POST(req: Request) {
   const scenarioId = custom?.id ?? (daily ? dailyScenarioId(key) : (parsed.data.scenario ?? randomScenarioId()));
   const difficulty = daily ? DAILY_DIFFICULTY : parsed.data.difficulty;
   const callId = crypto.randomUUID();
+
+  // The caller who hung up rings back: same caller, angrier, remembers what the dispatcher already learned.
+  let state = newState(scenarioId, difficulty, custom ?? undefined);
+  let usedScenarioId = scenarioId;
+  if (parsed.data.callbackOf) {
+    const prev = await getCall(parsed.data.callbackOf);
+    if (!prev?.state?.hungUp || prev.state.callbackN || prev.direction !== "browser") {
+      return Response.json({ error: "Nobody is calling back." }, { status: 409 });
+    }
+    state = newCallbackState(prev.state);
+    usedScenarioId = prev.scenario_id;
+  }
   await createCall({
-    id: callId, scenarioId, phone: null, direction: "browser", state: newState(scenarioId, difficulty, custom ?? undefined),
-    dailyKey: daily ? key : null, player, playerId: parsed.data.playerId ?? null,
+    id: callId, scenarioId: usedScenarioId, phone: null, direction: "browser", state,
+    dailyKey: daily ? key : null, player, playerId: parsed.data.playerId ?? null, teamCode: team,
   });
+
+  // Text-only (accessible) calls never touch Twilio: no token needed.
+  if (parsed.data.text) return Response.json({ callId, text: true });
 
   const { AccessToken } = twilio.jwt;
   const token = new AccessToken(env.twilioSid, env.twilioApiKey, env.twilioApiSecret, {

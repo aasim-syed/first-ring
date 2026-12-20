@@ -19,5 +19,14 @@ export function callBadges(state: CallState, score: number, timeToAddressSec: nu
   if (s.mode === "dtmf" && score >= 60) out.push("silent-signal");
   if (state.lang && state.lang !== "en" && score >= 60) out.push("polyglot");
   if (state.custom && score >= 60) out.push("off-script");
+  const peakPanic = Math.max(...state.panicSeries.map((p) => p.panic));
+  if (state.turnCount >= 5 && peakPanic >= 60 && !state.talkOvers && score >= 50) out.push("patient-ear");
+  if (state.corrected?.length) out.push("caught-slip");
+  const tr = state.transfer;
+  if (tr?.stage === "done" && tr.to === s.agency) {
+    const need = s.facts.filter((f) => f.critical && state.revealed.includes(f.id));
+    if (need.length && need.every((f) => tr.covered.includes(f.id))) out.push("clean-handoff");
+  }
+  if (state.callbackN && score >= 60) out.push("second-chance");
   return out;
 }

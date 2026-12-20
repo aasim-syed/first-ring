@@ -32,6 +32,7 @@ const Raw = z.object({
     voice: z.enum(["man", "older_man", "woman", "child"]).catch("woman"),
   }),
   initialPanic: z.number().min(15).max(95),
+  agency: z.enum(["ems", "fire", "police"]).catch("ems"),
   facts: z
     .array(
       z.object({
@@ -42,6 +43,7 @@ const Raw = z.object({
         critical: z.boolean().optional(),
         volunteered: z.boolean().optional(),
         maxPanic: z.number().optional(),
+        wrongFirst: z.string().trim().max(220).optional(),
       }),
     )
     .min(4)
@@ -87,6 +89,7 @@ export function buildScenario(draft: unknown, id: string): Scenario {
     ...(f.critical ? { critical: true } : {}),
     ...(f.volunteered ? { volunteered: true } : {}),
     ...(f.maxPanic !== undefined ? { maxPanic: clamp(f.maxPanic, 50, 95) } : {}),
+    ...(f.wrongFirst ? { wrongFirst: f.wrongFirst } : {}),
   }));
 
   if (!facts.some((f) => f.field === "address" && f.critical)) {
@@ -104,12 +107,15 @@ export function buildScenario(draft: unknown, id: string): Scenario {
   for (const f of facts) {
     if (f.volunteered) delete f.maxPanic;
     if (f.volunteered && f.field === "address") delete f.volunteered;
+    if (f.volunteered) delete f.wrongFirst; // an unreliable witness must be asked before they can slip
+    if (f.wrongFirst && f.field !== "address" && f.field !== "patient") delete f.wrongFirst;
   }
 
   return {
     id,
     title: r.title,
     incident: r.incident,
+    agency: r.agency,
     building: buildingFor(id),
     initialPanic: clamp(r.initialPanic, 15, 95),
     caller: { name: r.caller.name, age: r.caller.age, persona: r.caller.persona, opening: r.caller.opening, voice: VOICES[r.caller.voice] },
@@ -135,7 +141,8 @@ Return ONLY this JSON shape:
    "voice": "man" | "older_man" | "woman" | "child"
  },
  "initialPanic": 15-95 (how panicked at the start),
- "facts": [ 5-8 of: {"label": "short", "field": "address"|"incident"|"patient"|"hazard"|"detail", "value": "what the caller says when asked, in first person, spoken style", "askCue": "what kind of dispatcher question unlocks it", "critical": true|false, "volunteered": true|false, "maxPanic": 50-95 (optional: too panicked to answer above this level)} ],
+ "agency": "ems" | "fire" | "police" (which agency's dispatcher should take over this call),
+ "facts": [ 5-8 of: {"label": "short", "field": "address"|"incident"|"patient"|"hazard"|"detail", "value": "what the caller says when asked, in first person, spoken style", "askCue": "what kind of dispatcher question unlocks it", "critical": true|false, "volunteered": true|false, "maxPanic": 50-95 (optional: too panicked to answer above this level), "wrongFirst": optional, for an unreliable witness on an address or patient fact: the wrong detail they say FIRST (they correct to "value" when the dispatcher asks again to confirm)} ],
  "instructions": [ 2-4 of: {"label": "short", "cue": "what the dispatcher must tell the caller to do", "reaction": "how the caller reacts when told"} ],
  "events": [ 0-3 of: {"atSec": 30-160, "inject": "something that happens on the caller's end", "panicDelta": -15..20} ],
  "closing": "what the caller says when help arrives"

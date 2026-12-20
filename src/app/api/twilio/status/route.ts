@@ -1,7 +1,7 @@
 // Call status callback (completed). Finalises the call and dials the next one in a shift.
 import { after } from "next/server";
 import { advanceShift, createCall, getCall, getCallBySid } from "@/lib/db";
-import { newState } from "@/lib/engine";
+import { newCallbackState, newState } from "@/lib/engine";
 import { finalizeCall } from "@/lib/finalize";
 import { placeCall, readTwilioForm } from "@/lib/twilio";
 
@@ -21,6 +21,21 @@ export async function POST(req: Request) {
 
     // Only advance if this call actually got answered and played.
     if (!row.state || row.state.turnCount === 0) return;
+    // The caller hung up on a bad call: they ring back once (angrier) before the shift moves on.
+    if (row.state.hungUp && !row.state.callbackN && row.phone) {
+      await new Promise((r) => setTimeout(r, 15_000 + Math.random() * 15_000));
+      const backId = crypto.randomUUID();
+      await createCall({
+        id: backId,
+        scenarioId: row.scenario_id,
+        phone: row.phone,
+        direction: "outbound",
+        shiftId: row.shift_id,
+        state: newCallbackState(row.state),
+      });
+      await placeCall(row.phone, backId).catch((e) => console.error("callback failed", e));
+      return;
+    }
     const shift = await advanceShift(row.shift_id);
     if (!shift || shift.status === "done") return;
 

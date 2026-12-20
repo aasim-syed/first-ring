@@ -30,6 +30,8 @@ test("an empty call scores low, a perfect call scores high", () => {
 
     const st = newState(s.id);
     st.panic = 0;
+    st.turnCount = 6;
+    st.corrected = s.facts.filter((f) => f.wrongFirst).map((f) => f.id);
     st.revealed = s.facts.map((f) => f.id);
     for (const f of s.facts) st.firstRevealSec[f.id] = 10;
     st.given = s.instructions.map((i) => i.id);
@@ -472,6 +474,7 @@ test("a perfect keypad call scores like any other call", () => {
   const s = getScenario("noor");
   const st = newState("noor");
   st.panic = 10;
+  st.turnCount = 6;
   st.revealed = s.facts.map((f) => f.id);
   for (const f of s.facts) st.firstRevealSec[f.id] = 15;
   st.given = s.instructions.map((i) => i.id);
@@ -658,4 +661,318 @@ test("browser-side code never imports scenarios.ts as a value (that would ship e
     const bad = [...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s+["'](?:@\/lib\/|\.\/|\.\.\/lib\/)(scenarios|engine|creator|call-badges|db)["']/gm)];
     assert.equal(bad.length, 0, `${f} imports a server-only module: ${bad[0]?.[0]}`);
   }
+});
+
+// ---------------------------------------------------------------------------
+// Talk-over scoring, unreliable witness, transfer + handoff, hang-up + call-back
+// ---------------------------------------------------------------------------
+import { newCallbackState, transferTurn, shownValue } from "../src/lib/engine";
+
+test("talking over a panicked caller mid-sentence is counted and costs listening points", () => {
+  const st = newState("frank");
+  st.turnCount = 3;
+  st.history.push({ role: "assistant", content: "Four twelve Alder Street apartment three B please hurry" });
+  assert.equal(applyInterrupt(st, "Four twelve Alder"), true);
+  assert.equal(st.talkOvers, 1);
+  assert.equal(scoreCall(st).breakdown.find((b) => b.label === "Listening")?.points, 2);
+
+  // a nearly-finished line, a short line, or a calm caller doesn't count
+  st.history.push({ role: "assistant", content: "Four twelve Alder Street apartment three B please hurry" });
+  assert.equal(applyInterrupt(st, "Four twelve Alder Street apartment three B please"), false);
+  st.history.push({ role: "assistant", content: "Okay okay" });
+  assert.equal(applyInterrupt(st, "Okay"), false);
+  st.panic = 30;
+  st.history.push({ role: "assistant", content: "Four twelve Alder Street apartment three B please hurry" });
+  assert.equal(applyInterrupt(st, "Four"), false);
+  assert.equal(st.talkOvers, 1);
+
+  const fresh = newState("frank"); // never started: no free listening points
+  assert.equal(scoreCall(fresh).breakdown.find((b) => b.label === "Listening")?.points, 0);
+});
+
+test("score breakdown never exceeds 100 and rows add up (handoff is a capped bonus)", () => {
+  const s = getScenario("frank");
+  const st = newState("frank");
+  st.panic = 0;
+  st.turnCount = 8;
+  st.revealed = s.facts.map((f) => f.id);
+  for (const f of s.facts) st.firstRevealSec[f.id] = 10;
+  st.given = s.instructions.map((i) => i.id);
+  const noTransfer = scoreCall(st);
+  assert.equal(noTransfer.score, 100);
+  st.transfer = { to: "ems", stage: "done", covered: s.facts.filter((f) => f.critical).map((f) => f.id), asks: 1 };
+  const withTransfer = scoreCall(st);
+  assert.equal(withTransfer.score, 100); // capped
+  assert.equal(withTransfer.breakdown.find((b) => b.label.startsWith("Handoff"))?.points, 10);
+  st.panic = 40;
+  assert.ok(scoreCall(st).score > scoreCall({ ...st, transfer: undefined }).score - 1); // the bonus can only help
+});
+
+test("unreliable witness: wrong detail first, corrected only when the dispatcher confirms; counts only after", () => {
+  const s = getScenario("tariq");
+  const addr = s.facts.find((f) => f.id === "t_address")!;
+  const st = newState("tariq");
+  applyRules(s, st, analysis({})); // first turn
+  const p1 = applyRules(s, st, analysis({ tone: "calm", asked: ["t_address"] }));
+  assert.deepEqual(p1.wrong, ["t_address"]);
+  assert.equal(shownValue(addr, st), addr.wrongFirst);
+  const before = scoreCall(st).breakdown.find((b) => b.label === "Location");
+  assert.equal(before?.points, 0, "a wrong address must not score");
+
+  const p2 = applyRules(s, st, analysis({ tone: "calm", asked: ["t_address"], repeated: true }));
+  assert.deepEqual(p2.corrections, ["t_address"]);
+  assert.equal(shownValue(addr, st), addr.value);
+  assert.ok((scoreCall(st).breakdown.find((b) => b.label === "Location")?.points ?? 0) > 20);
+  // asking a third time doesn't "correct" again
+  assert.deepEqual(applyRules(s, st, analysis({ asked: ["t_address"] })).corrections, []);
+});
+
+test("confirming an unreliable witness is not punished as a repeated question", () => {
+  const s = getScenario("tariq");
+  const a = newState("tariq");
+  const b = newState("tariq");
+  applyRules(s, a, analysis({}));
+  applyRules(s, b, analysis({}));
+  applyRules(s, a, analysis({ tone: "calm", asked: ["t_address"] }));
+  applyRules(s, b, analysis({ tone: "calm", asked: ["t_address"] }));
+  const pa = a.panic, pb = b.panic;
+  applyRules(s, a, analysis({ tone: "calm", asked: ["t_address"], repeated: true })); // confirming the witness
+  applyRules(s, b, analysis({ tone: "calm", asked: ["t_onset"], repeated: true })); // genuinely repeating something else
+  assert.ok(a.panic - pa < b.panic - pb, "the confirm should not add the +5 repeat penalty");
+});
+
+test("transfer: wrong agency is refused, right agency asks for a summary, handoff covers facts then hands back", () => {
+  const s = getScenario("frank");
+  const st = newState("frank");
+  const tr = () => st.transfer; // (a getter keeps TypeScript from narrowing it to undefined)
+  st.turnCount = 3;
+  st.revealed = s.facts.filter((f) => f.critical).map((f) => f.id);
+  assert.match(transferTurn(s, st, analysis({ transfer: "fire" }))!, /not ours/);
+  assert.equal(st.wrongTransfers, 1);
+  assert.equal(st.transfer, undefined);
+  assert.equal(transferTurn(s, st, analysis({})), null); // an ordinary caller turn
+
+  assert.match(transferTurn(s, st, analysis({ transfer: "ems" }))!, /Go ahead with your summary/);
+  assert.equal(tr()?.stage, "await");
+  const first = transferTurn(s, st, analysis({ handoff: ["f_address"] }))!;
+  assert.match(first, /I still need/);
+  assert.deepEqual(tr()?.covered, ["f_address"]);
+  const second = transferTurn(s, st, analysis({ handoff: ["f_conscious"] }))!; // second briefing turn: they roll with what they have
+  assert.match(second, /rolling with what we have/);
+  assert.equal(tr()?.stage, "done");
+  assert.equal(transferTurn(s, st, analysis({ transfer: "ems" })), null); // already handed off
+
+  const full = newState("frank");
+  full.revealed = ["f_incident", "f_address"];
+  transferTurn(s, full, analysis({ transfer: "ems" }));
+  assert.match(transferTurn(s, full, analysis({ handoff: ["f_incident", "f_address"] }))!, /Copy all of that/);
+  // facts the caller never revealed can't be "briefed"
+  const unk = newState("frank");
+  unk.revealed = ["f_incident"];
+  transferTurn(s, unk, analysis({ transfer: "ems" }));
+  transferTurn(s, unk, analysis({ handoff: ["f_address"] }));
+  assert.deepEqual(unk.transfer?.covered, []);
+});
+
+test("a caller at the edge for two turns hangs up once, then rings back angrier with what the dispatcher learned", () => {
+  const s = getScenario("frank");
+  const st = newState("frank", "hard");
+  st.panic = 98;
+  const first = applyRules(s, st, analysis({ tone: "harsh" }));
+  assert.equal(first.hangUp, false);
+  const second = applyRules(s, st, analysis({ tone: "harsh" }));
+  assert.equal(second.hangUp, true);
+
+  st.revealed = ["f_incident", "f_address"];
+  st.firstRevealSec = { f_incident: 3, f_address: 20 };
+  st.given = ["i_floor"];
+  st.hungUp = true;
+  const back = newCallbackState(st);
+  assert.equal(back.callbackN, 1);
+  assert.ok(back.panic >= 75);
+  assert.deepEqual(back.revealed, ["f_incident", "f_address"]);
+  assert.deepEqual(back.given, ["i_floor"]);
+  assert.equal(back.turnCount, 0);
+  assert.equal(back.hungUp, undefined);
+  // only one call-back: the second call can't hang up again
+  back.panic = 99;
+  applyRules(s, back, analysis({ tone: "harsh" }));
+  assert.equal(applyRules(s, back, analysis({ tone: "harsh" })).hangUp, false);
+});
+
+test("a hang-up ends the turn in character, ahead of any caller model call", async () => {
+  const realFetch = globalThis.fetch;
+  const { error, warn } = console;
+  process.env.GROQ_API_KEY = "test";
+  let modelCalls = 0;
+  // The analyser is down (503), so the tone is neutral; the caller model must never be reached.
+  globalThis.fetch = (async (_u: unknown, init?: { body?: string }) => {
+    if (init?.body?.includes('"stream":true')) modelCalls++;
+    return new Response("down", { status: 503 });
+  }) as typeof fetch;
+  console.error = console.warn = () => {};
+  try {
+    const st = newState("frank", "hard");
+    st.panic = 99;
+    st.hotTurns = 1;
+    st.turnCount = 2;
+    const said: string[] = [];
+    const r = await runTurn(st, "calm down", (t) => said.push(t));
+    assert.ok(st.hungUp && r.end && st.wrapUp);
+    assert.ok(said.join("").length > 5);
+    assert.equal(modelCalls, 0);
+  } finally {
+    globalThis.fetch = realFetch;
+    console.error = error;
+    console.warn = warn;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Voice-aware panic
+// ---------------------------------------------------------------------------
+import { frameDb, mulawToLinear, summarize, voiceCue } from "../src/lib/voice-energy";
+
+test("mu-law decoding: silence is quiet, a loud tone is loud, polarity is respected", () => {
+  assert.equal(mulawToLinear(0xff), 0); // mu-law silence
+  assert.ok(mulawToLinear(0x00) < -30000 && mulawToLinear(0x80) > 30000);
+  assert.ok(frameDb(new Uint8Array(160).fill(0xff)) <= -60);
+  const loud = Uint8Array.from({ length: 160 }, (_, i) => (i % 2 ? 0x05 : 0x85));
+  const soft = Uint8Array.from({ length: 160 }, (_, i) => (i % 2 ? 0xe0 : 0x60));
+  assert.ok(frameDb(loud) > -6);
+  assert.ok(frameDb(soft) < frameDb(loud) - 15);
+  assert.equal(frameDb([]), -90);
+});
+
+test("voice cues: shouting is relative to THIS dispatcher, rushing is words per voiced second", () => {
+  const b = (t: number, db: number) => ({ t, db });
+  const quiet = [b(0, -30), b(250, -28), b(500, -29), b(750, -31), b(1000, -30)];
+  const stats = summarize(quiet, 0, 1500)!;
+  assert.equal(stats.voicedMs, 1250);
+  // learns a baseline from ordinary speech
+  let base = voiceCue(4, stats, undefined);
+  assert.equal(base.cue, null);
+  base = voiceCue(4, stats, base.base);
+  base = voiceCue(4, stats, base.base);
+  assert.ok(base.base && base.base.n >= 3);
+  // 15 dB louder than usual: shouting
+  const shout = summarize([b(0, -15), b(250, -14), b(500, -15), b(750, -16)], 0, 1000)!;
+  assert.equal(voiceCue(4, shout, base.base).cue, "loud");
+  // the shout doesn't drag the baseline up
+  assert.equal(voiceCue(4, shout, base.base).base?.n, base.base!.n);
+  // 12 words in 1.25 s of speech: rushing
+  assert.equal(voiceCue(12, stats, base.base).cue, "fast");
+  // silence, or too little speech to judge, gives no cue
+  assert.equal(voiceCue(4, summarize([b(0, -80)], 0, 500), base.base).cue, null);
+  assert.equal(voiceCue(10, summarize([b(0, -20)], 0, 500), base.base).cue, null);
+});
+
+test("voice-aware panic: shouting and rushing raise panic on top of the words; counted for the board", () => {
+  const s = getScenario("frank");
+  const plain = newState("frank");
+  const loud = newState("frank");
+  const fast = newState("frank");
+  for (const st of [plain, loud, fast]) applyRules(s, st, analysis({}));
+  const p0 = plain.panic;
+  applyRules(s, plain, analysis({ tone: "calm" }));
+  applyRules(s, loud, analysis({ tone: "calm" }), "loud");
+  applyRules(s, fast, analysis({ tone: "calm" }), "fast");
+  assert.ok(loud.panic > plain.panic && fast.panic > plain.panic && loud.panic > fast.panic);
+  assert.equal(loud.loudTurns, 1);
+  assert.equal(fast.fastTurns, 1);
+  assert.ok(plain.panic < p0 + 1);
+});
+
+// ---------------------------------------------------------------------------
+// Weak-spot coaching & trainer roll-up
+// ---------------------------------------------------------------------------
+import { cleanTeamCode, newTeamCode, rollUp, weakSpots, type CallSummary } from "../src/lib/coaching";
+import { recommend } from "../src/lib/coach-pick";
+
+const bd = (loc: number, haz: number) => [
+  { label: "Location", points: loc, max: 30 },
+  { label: "Hazards", points: haz, max: 15 },
+  { label: "Caller control", points: 5, max: 7 },
+  { label: "Handoff (bonus)", points: 0, max: 10 },
+];
+const call = (player: string, score: number, day: string, breakdown = bd(25, 5), scenario = "frank"): CallSummary => ({
+  id: `${player}-${day}-${score}`, scenario_id: scenario, player, score, created_at: `${day}T12:00:00Z`, breakdown, badges: [],
+});
+
+test("weak spots: lowest percentage first, bonus rows ignored, old max values tolerated", () => {
+  const w = weakSpots([{ breakdown: bd(25, 5) }, { breakdown: bd(27, 6) }]);
+  assert.equal(w[0].label, "Hazards");
+  assert.equal(w[0].pct, 37);
+  assert.ok(!w.some((x) => /bonus/i.test(x.label)));
+  assert.deepEqual(weakSpots([{ breakdown: null }]), []);
+});
+
+test("coaching recommends a caller that trains the weak skill, preferring a different one than last time", () => {
+  const hazards = recommend("Hazards")!;
+  assert.ok(["harold", "jess", "dana", "tariq", "frank"].includes(hazards.id));
+  const loc = recommend("Location")!;
+  assert.ok(["tariq", "harold", "jess", "maya"].includes(loc.id), loc.id);
+  assert.equal(recommend("Location", [loc.id])?.id === loc.id, false);
+  assert.ok(!["noor"].includes(recommend("Caller control")!.id), "opt-in callers are never recommended");
+  assert.equal(recommend("Handoff (bonus)"), null);
+});
+
+test("trainer roll-up: one row per nickname, lowest average first, trend, weakest skill, streak", () => {
+  const calls: CallSummary[] = [
+    call("Sam", 40, "2027-01-04"), call("sam", 45, "2027-01-05"), call("Sam", 50, "2027-01-06"), call("Sam", 70, "2027-01-07"), call("Sam", 75, "2027-01-08"), call("Sam", 80, "2027-01-09"),
+    call("Ria", 90, "2027-01-08", bd(30, 15)), call("Ria", 88, "2027-01-09", bd(30, 15)),
+    { ...call("", 99, "2027-01-09"), player: null },
+  ];
+  const rows = rollUp(calls, "2027-01-09");
+  assert.deepEqual(rows.map((r) => r.player), ["Sam", "Ria"]); // 60 avg before 89; anonymous calls skipped
+  const sam = rows[0];
+  assert.equal(sam.calls, 6);
+  assert.equal(sam.avg, 60);
+  assert.equal(sam.best, 80);
+  assert.equal(sam.trend, 75 - 45 + 0); // avg(70,75,80)=75 vs avg(40,45,50)=45 -> +30
+  assert.equal(sam.streak, 6);
+  assert.equal(sam.weakest?.label, "Hazards");
+  assert.equal(rows[1].trend, null); // too few calls to call a trend
+  assert.ok(sam.scores.length <= 12);
+});
+
+test("team codes are easy to read aloud and validated", () => {
+  const code = newTeamCode();
+  assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/);
+  assert.equal(cleanTeamCode(" ab c2d3 "), "ABC2D3");
+  assert.equal(cleanTeamCode("ABCDE0"), null); // no zeros / O / 1 / I look-alikes
+  assert.equal(cleanTeamCode(42), null);
+});
+
+test("new badges: patient ear, caught the slip, clean handoff, second chance", () => {
+  const s = getScenario("tariq");
+  const st = newState("tariq");
+  st.turnCount = 6;
+  st.panic = 40;
+  st.panicSeries = [{ t: 0, panic: 70 }];
+  st.corrected = ["t_address"];
+  st.callbackN = 1;
+  st.revealed = s.facts.filter((f) => f.critical).map((f) => f.id);
+  st.transfer = { to: "ems", stage: "done", covered: [...st.revealed], asks: 1 };
+  const got = callBadges(st, 72, 20);
+  for (const id of ["patient-ear", "caught-slip", "clean-handoff", "second-chance"]) assert.ok(got.includes(id as never), id);
+  st.talkOvers = 2;
+  st.transfer = { to: "fire", stage: "done", covered: [...st.revealed], asks: 1 };
+  const bad = callBadges(st, 72, 20);
+  assert.ok(!bad.includes("patient-ear" as never) && !bad.includes("clean-handoff" as never));
+});
+
+test("creator keeps an unreliable-witness slip only where it makes sense, and sets an agency", () => {
+  const d = draft() as ReturnType<typeof draft> & { agency?: string };
+  d.agency = "fire";
+  (d.facts[1] as { wrongFirst?: string }).wrongFirst = "the Shell on Pine and Fourth";
+  (d.facts[2] as { wrongFirst?: string }).wrongFirst = "ignored on a hazard fact";
+  (d.facts[0] as { wrongFirst?: string }).wrongFirst = "ignored on the volunteered fact";
+  const s = buildScenario(d, "c0123456789abcdef");
+  assert.equal(s.agency, "fire");
+  assert.equal(s.facts[1].wrongFirst, "the Shell on Pine and Fourth");
+  assert.equal(s.facts[2].wrongFirst, undefined);
+  assert.equal(s.facts[0].wrongFirst, undefined);
+  const noAgency = buildScenario(draft(), "c0123456789abcdef");
+  assert.equal(noAgency.agency, "ems");
 });
