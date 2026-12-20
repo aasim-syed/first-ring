@@ -5,7 +5,7 @@ import { addTurn, getCall, saveState } from "@/lib/db";
 import { FALLBACK_LINE, MAX_CALL_SEC, elapsedSec, runTurn } from "@/lib/engine";
 import { env } from "@/lib/env";
 import { finalizeCall } from "@/lib/finalize";
-import { getScenario } from "@/lib/scenarios";
+import { scenarioOfRow } from "@/lib/scenarios";
 import { readTwilioForm, twiml, xmlEscape } from "@/lib/twilio";
 
 export async function POST(req: Request) {
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const row = await getCall(callId);
   if (!row?.state) return twiml(`<Hangup/>`);
   const state = row.state;
-  const s = getScenario(row.scenario_id);
+  const s = scenarioOfRow(row);
   const say = (t: string) => `<Say voice="${s.caller.voice.polly}">${xmlEscape(t)}</Say>`;
   const gather =
     `<Gather input="speech" action="${xmlEscape(`${env.baseUrl}/api/gather?callId=${callId}`)}" method="POST" speechTimeout="auto" speechModel="phone_call" language="en-US"/>` +
@@ -39,7 +39,9 @@ export async function POST(req: Request) {
     return twiml(say(FALLBACK_LINE) + gather);
   }
 
-  if (result.end) return end(result.reply);
+  if (result.end) return end(result.digits ? undefined : result.reply);
+  // Keypad callers press keys instead of speaking (the caption is on the board).
+  if (result.digits) return twiml(`<Play digits="${result.digits}"/>` + gather);
   return twiml(say(result.reply) + gather);
 
   function end(last?: string) {

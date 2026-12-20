@@ -1,6 +1,6 @@
 // Daily challenge: everyone gets the same caller (hard difficulty) each UTC day.
 
-import { SCENARIOS } from "./scenarios";
+import { POOL } from "./scenarios";
 
 export const DAILY_DIFFICULTY = "hard" as const;
 
@@ -13,7 +13,7 @@ export function dailyKey(d = new Date()): string {
 export function dailyScenarioId(key = dailyKey()): string {
   let h = 0;
   for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return SCENARIOS[h % SCENARIOS.length].id;
+  return POOL[h % POOL.length].id;
 }
 
 /** Nickname rules: 2-20 chars, letters/digits/space/_/-; returns the cleaned name or null. */

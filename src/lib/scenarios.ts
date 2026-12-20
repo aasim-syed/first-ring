@@ -19,6 +19,10 @@ export type Fact = {
   volunteered?: boolean;
   /** Required for full marks. */
   critical?: boolean;
+  /** Keypad scenarios only: which key the caller presses for this fact (yes = 1, no = 2). Default yes. */
+  answer?: "yes" | "no";
+  /** Keypad scenarios only: digits to send instead, e.g. a house number. */
+  digits?: string;
 };
 
 export type Instruction = {
@@ -50,6 +54,12 @@ export type Scenario = {
   id: string;
   title: string;
   incident: string;
+  /** "dtmf": the caller cannot speak and answers with keypad tones (1 yes, 2 no, 3 can't answer). */
+  mode?: "voice" | "dtmf";
+  /** Keep out of random picks (inbound calls, shifts, daily) so judges and first-timers get a normal call. */
+  optIn?: boolean;
+  /** Spoken to the trainee before the line connects; overrides the default intro. */
+  intro?: string;
   caller: { name: string; age: number; persona: string; opening: string; voice: Voice };
   /** Index of the building on the 3D city board (0..63). */
   building: number;
@@ -263,6 +273,44 @@ export const SCENARIOS: Scenario[] = [
     ],
     closing: "I see the ambulance, they're coming up the driveway! Thank you, thank you.",
   },
+  {
+    id: "noor",
+    title: "Silent Line",
+    incident: "Anaphylaxis (caller cannot speak)",
+    mode: "dtmf",
+    optIn: true,
+    intro:
+      "First Ring training simulation. In this call the caller cannot speak. She answers on her keypad: one for yes, two for no, three for I can't answer. Watch the dispatch board for captions. Ask one yes or no question at a time. Answer the call.",
+    building: 21,
+    initialPanic: 75,
+    caller: {
+      name: "Noor Rahman",
+      age: 27,
+      persona:
+        "Noor, 27, alone in her apartment. She ate dinner with peanut sauce and her throat is swelling shut; she can only wheeze, so she cannot speak and answers ONLY by pressing phone keys. She understands everything the dispatcher says.",
+      opening: "(Silence on the line, then keypad tones.)",
+      voice: { provider: "Google", voice: "en-US-Journey-O", polly: "Polly.Joanna-Neural" },
+    },
+    facts: [
+      { id: "n_incident", field: "incident", label: "Emergency?", value: "YES, it's a medical emergency, she can't speak", askCue: "is this an emergency / do you need an ambulance / can you talk", volunteered: true, critical: true, answer: "yes" },
+      { id: "n_address", field: "address", label: "Address", value: "House number 2417 (street comes up as Linden Avenue from her phone's location)", askCue: "address / type your house number on the keypad / where are you", maxPanic: 90, critical: true, digits: "2417" },
+      { id: "n_breath", field: "patient", label: "Trouble breathing?", value: "NO, she is barely breathing, wheezing", askCue: "can you breathe / is it hard to breathe / throat tight", critical: true, answer: "no" },
+      { id: "n_allergy", field: "patient", label: "Allergic reaction?", value: "YES, she ate peanuts and her lips and face are swelling", askCue: "allergic reaction / did you eat something / swelling / hives", critical: true, answer: "yes" },
+      { id: "n_epi", field: "hazard", label: "Epinephrine pen", value: "YES, an epinephrine pen is in her purse on the kitchen counter", askCue: "do you have an epinephrine pen / EpiPen / auto-injector / allergy medicine", critical: true, answer: "yes" },
+      { id: "n_door", field: "hazard", label: "Door locked?", value: "YES, the front door is locked and she is too weak to get up", askCue: "is the door locked / can responders get in / access", critical: true, answer: "yes" },
+      { id: "n_alone", field: "detail", label: "Alone?", value: "YES, she is alone in the apartment", askCue: "are you alone / anyone with you", answer: "yes" },
+    ],
+    instructions: [
+      { id: "i_epi", label: "Use the pen", cue: "tell her to use the epinephrine auto-injector in her outer thigh now", reaction: "YES, she has the pen and is injecting it into her thigh." },
+      { id: "i_door", label: "Unlock the door", cue: "tell her to unlock the door if she can, or open it for responders", reaction: "YES, she is crawling toward the door to unlock it." },
+      { id: "i_sit", label: "Sit up, stay on the line", cue: "tell her to sit upright and stay on the line", reaction: "YES, she is sitting up against the wall and staying on the line." },
+    ],
+    events: [
+      { id: "e_worse", atSec: 55, inject: "Her breathing gets worse; she presses 3 over and over.", panicDelta: 15 },
+      { id: "e_knock", atSec: 130, inject: "Someone knocks on the front door and calls her name.", panicDelta: -10 },
+    ],
+    closing: "Responders are at her door. She is safe and relieved.",
+  },
 ];
 
 export function getScenario(id: string): Scenario {
@@ -271,17 +319,33 @@ export function getScenario(id: string): Scenario {
   return s;
 }
 
+/** Scenarios that can come up unannounced (random picks, shifts, the daily). Opt-in ones are excluded. */
+export const POOL = SCENARIOS.filter((s) => !s.optIn);
+
 export function randomScenarioId(): string {
-  return SCENARIOS[Math.floor(Math.random() * SCENARIOS.length)].id;
+  return POOL[Math.floor(Math.random() * POOL.length)].id;
 }
 
 export function shuffledScenarioIds(): string[] {
-  const ids = SCENARIOS.map((s) => s.id);
+  const ids = POOL.map((s) => s.id);
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [ids[i], ids[j]] = [ids[j], ids[i]];
   }
   return ids;
+}
+
+/** Anything with a scenario id and (optionally) the saved call state, e.g. a DB row. */
+export type ScenarioSource = { scenario_id: string; state?: { custom?: Scenario } | null; custom?: Scenario | null };
+
+/** A call's scenario: trainer-made callers travel inside the call state, built-in ones are looked up. */
+export function scenarioOf(src: { scenarioId: string; custom?: Scenario }): Scenario {
+  return src.custom ?? getScenario(src.scenarioId);
+}
+
+/** Same, for a DB row (list queries select `state->'custom' AS custom`). */
+export function scenarioOfRow(row: ScenarioSource): Scenario {
+  return row.state?.custom ?? row.custom ?? getScenario(row.scenario_id);
 }
 
 /** Public, safe-to-send view of a scenario (no fact values). */
@@ -290,6 +354,7 @@ export function publicScenario(s: Scenario) {
     id: s.id,
     title: s.title,
     incident: s.incident,
+    mode: s.mode ?? "voice",
     building: s.building,
     caller: { name: s.caller.name, age: s.caller.age },
     facts: s.facts.map((f) => ({ id: f.id, field: f.field, label: f.label, critical: !!f.critical })),

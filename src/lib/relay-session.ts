@@ -2,12 +2,13 @@
 // same code runs on Vercel (upgradeWebSocket) and in the local dev relay.
 //
 // Twilio -> us:  setup | prompt | interrupt | dtmf | error
-// us -> Twilio:  text {token,last} | end
+// us -> Twilio:  text {token,last} | sendDigits {digits} | play | language | end
 // Docs: https://www.twilio.com/docs/voice/conversationrelay/websocket-messages
 
 import { addTurn, attachSid, getCall, saveState } from "./db";
 import { applyInterrupt, cutInLine, FALLBACK_LINE, runTurn, silenceNudge, type CallState } from "./engine";
 import { eventSfx, setupSfx } from "./sfx";
+import { scenarioOf } from "./scenarios";
 import { finalizeCall } from "./finalize";
 import { verifyCallId } from "./twilio";
 import { DEFAULT_LANG, langFromTag, switchMessage } from "./languages";
@@ -49,8 +50,10 @@ export function handleRelaySocket(ws: Socket) {
   async function onSilence() {
     if (!state || !callId || ending) return;
     const id = callId;
-    const { line, hangup } = silenceNudge(state);
-    send({ type: "text", token: line, last: true });
+    const { line, hangup, digits } = silenceNudge(state);
+    // Keypad callers can't speak: they tap keys (the caption goes to the board, not the TTS).
+    if (digits) send({ type: "sendDigits", digits });
+    else if (scenarioOf(state).mode !== "dtmf") send({ type: "text", token: line, last: true });
     await Promise.all([addTurn(id, "caller", line, state.panic), saveState(id, state)]);
     if (hangup) {
       ending = true;
@@ -140,7 +143,9 @@ export function handleRelaySocket(ws: Socket) {
         } finally {
           turnInFlight = false;
         }
-        send({ type: "text", token: "", last: true });
+        // Keypad caller: send tones instead of speech (the caption is stored as the caller's turn).
+        if (result.digits) send({ type: "sendDigits", digits: result.digits });
+        else send({ type: "text", token: "", last: true });
         if (env.ambience) {
           for (const id of state.firedEvents.filter((e) => !firedBefore.has(e))) {
             const sfx = eventSfx(id);
@@ -172,7 +177,7 @@ export function handleRelaySocket(ws: Socket) {
       }
 
       case "dtmf": {
-        // Reserved for the "Maya" scenario (press 1 = yes, 2 = no).
+        // Keys the trainee presses. Nothing is scored on them; receiving one just keeps the silence clock honest.
         return;
       }
 

@@ -8,6 +8,7 @@ export const PICKS = [
   { id: "maya", label: "Maya · child hiding from a break-in" },
   { id: "dana", label: "Dana · can't talk freely" },
   { id: "tariq", label: "Tariq · possible stroke" },
+  { id: "noor", label: "Noor · can't speak, keypad only" },
 ] as const;
 
 export const DIFFICULTY_PICKS = [

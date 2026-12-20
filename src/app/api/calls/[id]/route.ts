@@ -1,7 +1,7 @@
 // Live state for the dispatch board (polled ~1s).
 import { getCall, getTurns } from "@/lib/db";
 import { elapsedSec } from "@/lib/engine";
-import { getScenario, publicScenario } from "@/lib/scenarios";
+import { publicScenario, scenarioOfRow } from "@/lib/scenarios";
 
 
 export async function GET(_req: Request, ctx: RouteContext<"/api/calls/[id]">) {
@@ -9,7 +9,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/calls/[id]">) {
   const row = await getCall(id);
   if (!row?.state) return Response.json({ error: "not found" }, { status: 404 });
 
-  const s = getScenario(row.scenario_id);
+  const s = scenarioOfRow(row);
   const st = row.state;
   const turns = await getTurns(id);
 

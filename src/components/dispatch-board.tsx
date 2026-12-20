@@ -99,13 +99,14 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
                       className={cn("flex flex-col gap-1", t.speaker === "dispatcher" ? "items-end" : "items-start")}
                     >
                       <span className="text-[10px] tracking-widest text-muted-foreground uppercase">
-                        {t.speaker === "dispatcher" ? "Dispatcher" : s.caller.name.split(" ")[0]}
+                        {t.speaker === "dispatcher" ? "Dispatcher" : s.caller.name.split(" ")[0] + (s.mode === "dtmf" ? " · keypad" : "")}
                         {t.latency ? <span className="ml-2 font-mono normal-case">{t.latency}ms</span> : null}
                       </span>
                       <p
                         className={cn(
                           "max-w-[90%] rounded-xl px-3 py-2 text-sm leading-relaxed",
                           t.speaker === "dispatcher" ? "bg-m-blue/15 text-foreground" : "math bg-muted text-[15px]",
+                          t.speaker !== "dispatcher" && s.mode === "dtmf" && "border border-m-yellow/40 font-mono text-[13px]",
                         )}
                       >
                         {t.text}

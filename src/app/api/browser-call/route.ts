@@ -2,7 +2,7 @@
 // the call in their browser (no phone number needed, works worldwide).
 import twilio from "twilio";
 import { z } from "zod";
-import { browserCallsLastMinute, createCall, dailyAttempts } from "@/lib/db";
+import { browserCallsLastMinute, createCall, dailyAttempts, getCustomScenario } from "@/lib/db";
 import { DAILY_DIFFICULTY, cleanPlayer, dailyKey, dailyScenarioId } from "@/lib/daily";
 import { DIFFICULTIES, newState } from "@/lib/engine";
 import { env } from "@/lib/env";
@@ -13,6 +13,10 @@ const Body = z.object({
   difficulty: z.enum(DIFFICULTIES).optional(),
   daily: z.boolean().optional(),
   player: z.string().optional(),
+  /** A trainer-made caller (scenario creator). */
+  custom: z.string().regex(/^c[0-9a-f]{16}$/).optional(),
+  /** Anonymous per-browser id for streaks and badges. */
+  playerId: z.string().uuid().optional(),
 });
 
 const DAILY_ATTEMPTS = 3;
@@ -36,12 +40,14 @@ export async function POST(req: Request) {
     }
   }
 
-  const scenarioId = daily ? dailyScenarioId(key) : (parsed.data.scenario ?? randomScenarioId());
+  const custom = !daily && parsed.data.custom ? await getCustomScenario(parsed.data.custom) : null;
+  if (!daily && parsed.data.custom && !custom) return Response.json({ error: "That caller link has expired or doesn't exist." }, { status: 404 });
+  const scenarioId = custom?.id ?? (daily ? dailyScenarioId(key) : (parsed.data.scenario ?? randomScenarioId()));
   const difficulty = daily ? DAILY_DIFFICULTY : parsed.data.difficulty;
   const callId = crypto.randomUUID();
   await createCall({
-    id: callId, scenarioId, phone: null, direction: "browser", state: newState(scenarioId, difficulty),
-    dailyKey: daily ? key : null, player,
+    id: callId, scenarioId, phone: null, direction: "browser", state: newState(scenarioId, difficulty, custom ?? undefined),
+    dailyKey: daily ? key : null, player, playerId: parsed.data.playerId ?? null,
   });
 
   const { AccessToken } = twilio.jwt;
