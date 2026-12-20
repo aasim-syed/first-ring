@@ -89,6 +89,12 @@ Then in the Twilio console → Phone Numbers → your number → **A call comes 
 ### Auto language (optional)
 Set `AUTO_LANGUAGE=1` (ConversationRelay only). Deepgram `multi` speech-to-text tags each utterance with its language; when the dispatcher switches to Spanish, French, Hindi or German, the caller switches TTS and replies in that language, including the safety line. Off by default; place one test call before relying on it.
 
+### Making the call feel alive
+- **Silence handling** (`SILENCE_SEC`, default 9): go quiet and the caller asks "are you there?", gets more panicked, and hangs up after three nudges.
+- **Ambience** (`AMBIENCE=1`, experimental): short clips (smoke alarm, siren, crackling fire, wind) via ConversationRelay `play`; regenerate with `node scripts/sfx.mjs`.
+- **Talk-over** (`TALK_OVER=1`, experimental): a panicked caller cuts in when the dispatcher rambles, using partial transcripts.
+- **Best calls** (`/best`): trainees can opt in to publish a finished browser call (no phone numbers) so others can replay it. Run `pnpm db:migrate` once.
+
 ### Local dev with ConversationRelay
 Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (port 8081), expose it and the app with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8081`), and set `RELAY_WS_URL` + `PUBLIC_BASE_URL`.
 

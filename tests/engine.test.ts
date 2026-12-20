@@ -333,3 +333,40 @@ test("a real emergency in Spanish is answered with the Spanish guard line", asyn
   assert.equal(r.reply, LANGUAGES.es.guard);
   assert.equal(st.lang, "es");
 });
+
+test("silence escalates panic, then the caller hangs up on the 4th nudge", async () => {
+  const { silenceNudge } = await import("../src/lib/engine");
+  const { LANGUAGES } = await import("../src/lib/languages");
+  const st = newState(SCENARIOS[0].id);
+  st.turnCount = 1;
+  const start = st.panic;
+  const a = silenceNudge(st);
+  assert.equal(a.line, LANGUAGES.en.silence[0]);
+  assert.ok(!a.hangup && st.panic >= start);
+  silenceNudge(st);
+  silenceNudge(st);
+  const last = silenceNudge(st);
+  assert.ok(last.hangup && st.silenceHangup && st.wrapUp);
+  assert.equal(last.line, LANGUAGES.en.hangup);
+  assert.ok(st.panic <= 100);
+});
+
+test("a panicked caller cuts in on a long dispatcher turn, with a cooldown", async () => {
+  const { cutInLine } = await import("../src/lib/engine");
+  const st = newState(SCENARIOS[0].id);
+  st.panic = 80;
+  const long = "okay sir I need you to tell me the address and what happened and who is hurt and are you safe right now";
+  assert.ok(cutInLine(st, long, 100000, 0));
+  assert.equal(cutInLine(st, long, 105000, 100000), null); // cooldown
+  assert.equal(cutInLine(st, "address?", 200000, 0), null); // too short
+  st.panic = 30;
+  assert.equal(cutInLine(st, long, 300000, 0), null); // calm caller doesn't interrupt
+});
+
+test("every scenario event with a sound effect points at a real clip", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync("src/lib/sfx.ts", "utf8");
+  const clips = [...src.matchAll(/"(siren|alarm|crackle|wind|murmur|sizzle)"/g)].map((m) => m[1]);
+  assert.ok(clips.length > 0);
+  for (const c of new Set(clips)) assert.ok(fs.existsSync(`public/sfx/${c}.mp3`), c);
+});

@@ -39,6 +39,10 @@ export type CallState = {
   guardTriggered: boolean;
   /** Language the caller is speaking (auto-detected from the dispatcher). Absent = English. */
   lang?: string;
+  /** How many "are you there?" nudges the caller has made (silence handling). */
+  silenceNudges?: number;
+  /** The caller gave up and hung up because the dispatcher went silent. */
+  silenceHangup?: boolean;
 };
 
 const clampPanic = (p: number) => Math.max(0, Math.min(100, Math.round(p)));
@@ -329,6 +333,33 @@ export async function runTurn(
   state.turnCount++;
 
   return { reply: clean, plan, latencyMs: (first || Date.now()) - t0, end: state.wrapUp };
+}
+
+/** Silence handling: the dispatcher went quiet. Panic climbs; after 3 nudges the caller hangs up. */
+export function silenceNudge(state: CallState): { line: string; hangup: boolean } {
+  const l = getLang(state.lang);
+  const n = state.silenceNudges ?? 0;
+  state.silenceNudges = n + 1;
+  state.panic = clampPanic(state.panic + 8);
+  const t = state.startedAt ? Math.round((Date.now() - state.startedAt) / 1000) : 0;
+  state.panicSeries.push({ t, panic: state.panic });
+  if (n >= l.silence.length) {
+    state.silenceHangup = true;
+    state.wrapUp = true;
+    return { line: l.hangup, hangup: true };
+  }
+  const line = l.silence[n];
+  if (state.turnCount > 0) state.history.push({ role: "assistant", content: line });
+  return { line, hangup: false };
+}
+
+/** A panicked caller talks over a long, rambling dispatcher turn. Returns a short cut-in or null. */
+export function cutInLine(state: CallState, partial: string, nowMs = Date.now(), lastCutInMs = 0): string | null {
+  const words = partial.trim().split(/\s+/).filter(Boolean).length;
+  const needed = state.difficulty === "hard" ? 8 : 14;
+  if (state.panic < 65 || words < needed || nowMs - lastCutInMs < 15000) return null;
+  const l = getLang(state.lang);
+  return l.cutIn[state.turnCount % l.cutIn.length];
 }
 
 /** Trim the last caller message to what was actually heard before barge-in. */

@@ -45,6 +45,9 @@ CREATE TABLE IF NOT EXISTS calls (
 CREATE INDEX IF NOT EXISTS calls_created_idx ON calls (created_at DESC);
 CREATE INDEX IF NOT EXISTS calls_shift_idx ON calls (shift_id);
 
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS calls_public_idx ON calls (score DESC) WHERE is_public;
+
 CREATE TABLE IF NOT EXISTS turns (
   id          BIGSERIAL PRIMARY KEY,
   call_id     TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
@@ -212,4 +215,21 @@ export async function browserCallsLastMinute(): Promise<number> {
     SELECT count(*)::int AS n FROM calls
     WHERE direction = 'browser' AND created_at > now() - interval '1 minute'`) as { n: number }[];
   return rows[0]?.n ?? 0;
+}
+
+/** Opt-in "Best calls": only finished, scored browser calls (no phone number involved) can be published. */
+export async function publishCall(id: string): Promise<boolean> {
+  const rows = (await sql()`
+    UPDATE calls SET is_public = true
+    WHERE id = ${id} AND direction = 'browser' AND status = 'ended' AND score IS NOT NULL
+    RETURNING id`) as { id: string }[];
+  return rows.length > 0;
+}
+
+export type PublicCall = { id: string; scenario_id: string; score: number; rank: string | null; difficulty: string | null; created_at: string };
+
+export async function publicCalls(limit = 24): Promise<PublicCall[]> {
+  return (await sql()`
+    SELECT id, scenario_id, score, debrief->>'rank' AS rank, state->>'difficulty' AS difficulty, created_at
+    FROM calls WHERE is_public ORDER BY score DESC, created_at DESC LIMIT ${limit}`) as PublicCall[];
 }

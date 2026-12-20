@@ -6,7 +6,8 @@
 // Docs: https://www.twilio.com/docs/voice/conversationrelay/websocket-messages
 
 import { addTurn, attachSid, getCall, saveState } from "./db";
-import { applyInterrupt, FALLBACK_LINE, runTurn, type CallState } from "./engine";
+import { applyInterrupt, cutInLine, FALLBACK_LINE, runTurn, silenceNudge, type CallState } from "./engine";
+import { eventSfx, setupSfx } from "./sfx";
 import { finalizeCall } from "./finalize";
 import { verifyCallId } from "./twilio";
 import { DEFAULT_LANG, langFromTag, switchMessage } from "./languages";
@@ -24,14 +25,58 @@ export function handleRelaySocket(ws: Socket) {
   let state: CallState | null = null;
   let busy: Promise<void> = Promise.resolve();
   let ending = false;
+  let turnInFlight = false;
+  let lastCutInMs = 0;
+  let silenceTimer: ReturnType<typeof setTimeout> | null = null;
 
   const send = (msg: object) => ws.send(JSON.stringify(msg));
+
+  const clearSilence = () => {
+    if (silenceTimer) clearTimeout(silenceTimer);
+    silenceTimer = null;
+  };
+
+  /** Silence handling: if the dispatcher says nothing, the caller gets more anxious and eventually hangs up. */
+  function armSilence(spokenWords = 0) {
+    clearSilence();
+    if (!env.silenceSec || ending || !callId) return;
+    const ms = (env.silenceSec + (spokenWords ? spokenWords * 0.4 + 1 : 4)) * 1000;
+    silenceTimer = setTimeout(() => {
+      busy = busy.then(onSilence).catch((e) => console.error("silence", e));
+    }, ms);
+  }
+
+  async function onSilence() {
+    if (!state || !callId || ending) return;
+    const id = callId;
+    const { line, hangup } = silenceNudge(state);
+    send({ type: "text", token: line, last: true });
+    await Promise.all([addTurn(id, "caller", line, state.panic), saveState(id, state)]);
+    if (hangup) {
+      ending = true;
+      setTimeout(() => send({ type: "end", handoffData: JSON.stringify({ reason: "caller_hung_up" }) }), 5000);
+    } else {
+      armSilence(line.split(/\s+/).length);
+    }
+  }
 
   ws.on("message", (raw) => {
     let msg: Record<string, unknown>;
     try {
       msg = JSON.parse(String(raw));
     } catch {
+      return;
+    }
+    clearSilence(); // the dispatcher is speaking (or about to), so the silence clock restarts
+    // Partial transcripts (talk-over): react immediately, never queue behind a turn.
+    if (msg.type === "prompt" && msg.last === false) {
+      if (env.talkOver && state && !ending && !turnInFlight && String(msg.turnState ?? "") !== "start") {
+        const line = cutInLine(state, String(msg.voicePrompt ?? ""), Date.now(), lastCutInMs);
+        if (line) {
+          lastCutInMs = Date.now();
+          send({ type: "text", token: line, last: true });
+        }
+      }
       return;
     }
     // Serialise turns so state is never mutated concurrently.
@@ -45,6 +90,7 @@ export function handleRelaySocket(ws: Socket) {
   });
 
   ws.on("close", () => {
+    clearSilence();
     if (callId) {
       const id = callId;
       busy.finally(() => finalizeCall(id).catch((e) => console.error("finalize", e)));
@@ -66,6 +112,11 @@ export function handleRelaySocket(ws: Socket) {
         state = row.state;
         if (typeof msg.callSid === "string") await attachSid(row.id, msg.callSid);
         await saveState(row.id, state);
+        if (env.ambience) {
+          const sfx = setupSfx(row.scenario_id);
+          if (sfx) send(sfx);
+        }
+        armSilence(0);
         return;
       }
 
@@ -81,8 +132,21 @@ export function handleRelaySocket(ws: Socket) {
           send(switchMessage(detected));
         }
 
-        const result = await runTurn(state, text, (token) => send({ type: "text", token, last: false }), detected);
+        const firedBefore = new Set(state.firedEvents);
+        turnInFlight = true;
+        let result;
+        try {
+          result = await runTurn(state, text, (token) => send({ type: "text", token, last: false }), detected);
+        } finally {
+          turnInFlight = false;
+        }
         send({ type: "text", token: "", last: true });
+        if (env.ambience) {
+          for (const id of state.firedEvents.filter((e) => !firedBefore.has(e))) {
+            const sfx = eventSfx(id);
+            if (sfx) send(sfx);
+          }
+        }
 
         await Promise.all([
           addTurn(callId, "caller", result.reply, state.panic, result.latencyMs),
@@ -93,13 +157,16 @@ export function handleRelaySocket(ws: Socket) {
           ending = true;
           // Let the final line play out, then hang up via the <Connect action>.
           setTimeout(() => send({ type: "end", handoffData: JSON.stringify({ reason: "complete" }) }), 7000);
+        } else {
+          armSilence(result.reply.split(/\s+/).length);
         }
         return;
       }
 
       case "interrupt": {
         if (!state || !callId) return;
-        applyInterrupt(state, String(msg.utteranceUntilInterrupted ?? ""));
+        // Twilio's field is `utteranceUntilInterrupt` (we used to read a misspelt name, so trimming never ran).
+        applyInterrupt(state, String(msg.utteranceUntilInterrupt ?? msg.utteranceUntilInterrupted ?? ""));
         await saveState(callId, state);
         return;
       }
