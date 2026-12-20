@@ -33,6 +33,7 @@ While you talk, a **live dispatch board** fills in: transcript, a 3D city with t
 ### How we built it
 - **Twilio Voice:** ConversationRelay for real-time speech-to-text, text-to-speech and barge-in; the Voice JS SDK so anyone can take a call from the browser; outbound calls for "shift mode"; status callbacks and `<Connect action>` to close out calls; a `<Gather>` speech fallback; optional SMS debrief.
 - **Scenario engine (the core idea):** *the engine owns the truth, the LLM owns the acting.* Each scenario is a "bible" of ground-truth facts with reveal conditions, a panic model and timed events. A fast LLM pass classifies what the dispatcher asked and their tone; deterministic rules decide which facts unlock and how panic moves; only then does the caller LLM generate a reply, and it only ever sees the facts it's allowed to say. This prevents made-up addresses and keeps scoring fair.
+- **Multilingual (optional):** with `AUTO_LANGUAGE=1`, Deepgram `multi` speech-to-text tags each utterance; when the dispatcher switches to Spanish, French, Hindi or German the caller switches voice and answers in that language, including the safety disclaimer.
 - **LLM:** Groq (`qwen3.8-27b`, ~150 ms per completion) with automatic fallback across models.
 - **App:** Next.js 16 on Vercel (Fluid Compute WebSockets for ConversationRelay), Neon Postgres, shadcn/ui, react-three-fiber, with a 3Blue1Brown-inspired visual style.
 
