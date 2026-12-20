@@ -95,6 +95,8 @@ Set `AUTO_LANGUAGE=1` (ConversationRelay only). Deepgram `multi` speech-to-text 
 - **Talk-over** (`TALK_OVER=1`, experimental): a panicked caller cuts in when the dispatcher rambles, using partial transcripts.
 - **Best calls** (`/best`): trainees can opt in to publish a finished browser call (no phone numbers) so others can replay it. Run `pnpm db:migrate` once.
 
+- **Daily challenge** (`/daily`): everyone gets the same caller at hard difficulty each UTC day, three attempts, nickname leaderboard of best scores. Run `pnpm db:migrate` once.
+
 ### Local dev with ConversationRelay
 Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (port 8081), expose it and the app with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8081`), and set `RELAY_WS_URL` + `PUBLIC_BASE_URL`.
 

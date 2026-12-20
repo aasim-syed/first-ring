@@ -370,3 +370,15 @@ test("every scenario event with a sound effect points at a real clip", async () 
   assert.ok(clips.length > 0);
   for (const c of new Set(clips)) assert.ok(fs.existsSync(`public/sfx/${c}.mp3`), c);
 });
+
+test("daily challenge is deterministic per day and nicknames are validated", async () => {
+  const { dailyKey, dailyScenarioId, cleanPlayer } = await import("../src/lib/daily");
+  assert.equal(dailyKey(new Date("2026-12-20T23:59:59Z")), "2026-12-20");
+  assert.equal(dailyScenarioId("2026-12-20"), dailyScenarioId("2026-12-20"));
+  const seen = new Set(Array.from({ length: 30 }, (_, i) => dailyScenarioId(`2027-01-${String(i + 1).padStart(2, "0")}`)));
+  assert.ok(seen.size > 1, "scenarios should vary across days");
+  assert.equal(cleanPlayer("  Night  Owl "), "Night Owl");
+  assert.equal(cleanPlayer("x"), null);
+  assert.equal(cleanPlayer("<script>"), null);
+  assert.equal(cleanPlayer(42), null);
+});
