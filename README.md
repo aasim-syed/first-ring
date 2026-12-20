@@ -86,6 +86,9 @@ Then in the Twilio console → Phone Numbers → your number → **A call comes 
 - `VOICE_MODE=gather`: works on a **free Twilio trial** (calls only to verified numbers). Higher latency.
 - `VOICE_MODE=relay`: ConversationRelay, real-time streaming + barge-in. Needs a non-trial account (use the hackathon credit code).
 
+### Auto language (optional)
+Set `AUTO_LANGUAGE=1` (ConversationRelay only). Deepgram `multi` speech-to-text tags each utterance with its language; when the dispatcher switches to Spanish, French, Hindi or German, the caller switches TTS and replies in that language, including the safety line. Off by default; place one test call before relying on it.
+
 ### Local dev with ConversationRelay
 Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (port 8081), expose it and the app with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8081`), and set `RELAY_WS_URL` + `PUBLIC_BASE_URL`.
 

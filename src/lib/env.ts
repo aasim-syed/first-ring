@@ -65,6 +65,10 @@ export const env = {
     // Never honoured in production, so a stray env var can't open the webhooks.
     return process.env.SKIP_TWILIO_SIGNATURE === "1" && process.env.NODE_ENV !== "production";
   },
+  /** Detect the dispatcher's language per utterance and have the caller answer in it (ConversationRelay only). */
+  get autoLanguage() {
+    return process.env.AUTO_LANGUAGE === "1";
+  },
   get sendSms() {
     return process.env.SEND_SMS !== "0";
   },

@@ -9,6 +9,8 @@ import { addTurn, attachSid, getCall, saveState } from "./db";
 import { applyInterrupt, FALLBACK_LINE, runTurn, type CallState } from "./engine";
 import { finalizeCall } from "./finalize";
 import { verifyCallId } from "./twilio";
+import { DEFAULT_LANG, langFromTag, switchMessage } from "./languages";
+import { env } from "./env";
 
 export type Socket = {
   send(data: string): void;
@@ -73,7 +75,13 @@ export function handleRelaySocket(ws: Socket) {
         if (!text) return;
         await addTurn(callId, "dispatcher", text, state.panic);
 
-        const result = await runTurn(state, text, (token) => send({ type: "text", token, last: false }));
+        // Auto language: Twilio tags each prompt with the detected language ("multi" STT).
+        const detected = env.autoLanguage ? langFromTag(msg.lang) : null;
+        if (detected && detected !== (state.lang ?? DEFAULT_LANG)) {
+          send(switchMessage(detected));
+        }
+
+        const result = await runTurn(state, text, (token) => send({ type: "text", token, last: false }), detected);
         send({ type: "text", token: "", last: true });
 
         await Promise.all([
