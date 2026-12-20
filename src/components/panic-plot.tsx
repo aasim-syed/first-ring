@@ -8,10 +8,13 @@ export function PanicPlot({
   series,
   maxT = 240,
   className,
+  markers = [],
 }: {
   series: { t: number; panic: number }[];
   maxT?: number;
   className?: string;
+  /** Moments to flag on the curve, e.g. where the dispatcher rushed the caller. */
+  markers?: { t: number; panic: number; tone: string }[];
 }) {
   const W = 520;
   const H = 220;
@@ -81,6 +84,12 @@ export function PanicPlot({
             animate={{ pathLength: 1 }}
             transition={{ duration: 0.8, ease: "easeInOut" }}
           />
+          {markers.map((m, i) => (
+            <g key={i}>
+              <circle cx={x(m.t)} cy={y(m.panic)} r="6" fill="var(--m-red)" fillOpacity="0.25" stroke="var(--m-red)" strokeWidth="1.5" />
+              <title>{`${m.t}s: ${m.tone}, the caller's panic jumped here`}</title>
+            </g>
+          ))}
           <motion.circle cx={last![0]} cy={last![1]} r="5" fill={color} animate={{ r: [5, 8, 5] }} transition={{ repeat: Infinity, duration: 1.4 }} />
         </>
       )}

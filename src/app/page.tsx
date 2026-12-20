@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Flame, HeartPulse, Car, Phone, Radio, ShieldCheck } from "lucide-react";
+import { ArrowRight, Baby, Brain, Car, Flame, HeartPulse, Phone, Radio, ShieldAlert, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +12,9 @@ const ICON: Record<string, React.ReactNode> = {
   frank: <HeartPulse className="size-5 text-m-red" />,
   harold: <Flame className="size-5 text-m-gold" />,
   jess: <Car className="size-5 text-m-blue" />,
+  maya: <Baby className="size-5 text-m-yellow" />,
+  dana: <ShieldAlert className="size-5 text-m-red" />,
+  tariq: <Brain className="size-5 text-m-blue" />,
 };
 
 export default function Home() {
@@ -31,7 +34,7 @@ export default function Home() {
         </Link>
         <nav className="flex items-center gap-1">
           <Button variant="ghost" size="sm" render={<Link href="/call/demo" />}>Watch a demo call</Button>
-          <Button variant="ghost" size="sm" render={<a href="https://github.com" target="_blank" rel="noreferrer" />}>GitHub</Button>
+          <Button variant="ghost" size="sm" render={<a href="https://github.com/aasim-syed/first-ring" target="_blank" rel="noreferrer" />}>GitHub</Button>
         </nav>
       </header>
 

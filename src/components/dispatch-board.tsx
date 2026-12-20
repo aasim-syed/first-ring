@@ -11,6 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { CityBoard, WaveField } from "@/components/three/lazy";
 import { PanicPlot } from "@/components/panic-plot";
 import { Debrief } from "@/components/debrief";
+import { Replay } from "@/components/replay";
 import type { CallView } from "@/lib/call-view";
 import { cn } from "cn";
 import { latencyStats } from "@/lib/stats";
@@ -55,6 +56,9 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
             <Badge variant="secondary" className="gap-1.5"><PhoneOff className="size-3" /> CALL ENDED</Badge>
           )}
           {demo && <Badge variant="outline">Replay</Badge>}
+          {view.difficulty && view.difficulty !== "normal" && (
+            <Badge variant="outline" className="border-m-yellow/40 text-m-yellow capitalize">{view.difficulty}</Badge>
+          )}
         </div>
         <div className="flex items-center gap-4">
           <span className="text-sm text-muted-foreground">
@@ -188,7 +192,9 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
         </div>
       </div>
 
-      <AnimatePresence>{view.debrief && <Debrief debrief={view.debrief} callerName={s.caller.name} />}</AnimatePresence>
+      <AnimatePresence>{view.debrief && <Debrief debrief={view.debrief} callerName={s.caller.name} shareId={demo ? undefined : view.id} />}</AnimatePresence>
+
+      {!live && view.debrief && !demo && <Replay view={view} />}
 
       {!live && !view.debrief && (
         <p className="text-center text-sm text-muted-foreground">Supervisor is reviewing the call…</p>

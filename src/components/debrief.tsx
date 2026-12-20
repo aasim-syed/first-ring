@@ -2,7 +2,9 @@
 
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { useEffect } from "react";
-import { Award, Lightbulb } from "lucide-react";
+import { Award, Link2, Lightbulb } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Debrief as D } from "@/lib/db";
@@ -28,13 +30,27 @@ function Ring({ score }: { score: number }) {
   );
 }
 
-export function Debrief({ debrief, callerName }: { debrief: D; callerName: string }) {
+export function Debrief({ debrief, callerName, shareId }: { debrief: D; callerName: string; shareId?: string }) {
+  async function copyLink() {
+    const url = `${window.location.origin}/call/${shareId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied. Anyone with it can view this call's transcript and score.");
+    } catch {
+      toast.error(`Couldn't copy automatically. The link is ${url}`);
+    }
+  }
   return (
     <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", damping: 20 }}>
       <Card className="border-m-blue/30 bg-card/90">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm font-medium tracking-widest text-muted-foreground uppercase">
             <Award className="size-4 text-m-yellow" /> Supervisor debrief · {callerName}
+            {shareId && (
+              <Button size="sm" variant="outline" className="ml-auto normal-case tracking-normal" onClick={copyLink}>
+                <Link2 /> Copy share link
+              </Button>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-6 md:grid-cols-[auto_1fr_1fr] md:items-center">

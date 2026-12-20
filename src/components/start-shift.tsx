@@ -7,11 +7,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DIFFICULTY_PICKS } from "@/lib/picks";
 
 export function StartShift() {
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
+  const [difficulty, setDifficulty] = useState("normal");
 
   async function start(e: React.FormEvent) {
     e.preventDefault();
@@ -20,7 +22,7 @@ export function StartShift() {
       const res = await fetch("/api/shift", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: phone.replace(/[\s()-]/g, "") }),
+        body: JSON.stringify({ phone: phone.replace(/[\s()-]/g, ""), difficulty }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Something went wrong");
@@ -50,6 +52,19 @@ export function StartShift() {
           {loading ? <Loader2 className="animate-spin" /> : <PhoneCall />}
           Start shift
         </Button>
+      </div>
+      <div className="flex items-center gap-2 text-sm" role="group" aria-label="Difficulty">
+        <span className="text-muted-foreground">Difficulty</span>
+        {DIFFICULTY_PICKS.map((d) => (
+          <button
+            type="button"
+            key={d.id}
+            onClick={() => setDifficulty(d.id)}
+            className={`rounded-full border px-3 py-0.5 transition-colors ${difficulty === d.id ? "border-m-yellow bg-m-yellow/15" : "text-muted-foreground hover:bg-muted"}`}
+          >
+            {d.label}
+          </button>
+        ))}
       </div>
       <p className="text-xs text-muted-foreground">3 calls · about 2 minutes each · we text you a debrief after each one.</p>
     </form>

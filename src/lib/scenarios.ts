@@ -163,6 +163,106 @@ export const SCENARIOS: Scenario[] = [
     ],
     closing: "Okay, there's lights, I see the ambulance and a fire truck! They're here.",
   },
+  {
+    id: "maya",
+    title: "Under the Bed",
+    incident: "Home break-in (child hiding)",
+    building: 14,
+    initialPanic: 80,
+    caller: {
+      name: "Maya Brooks",
+      age: 9,
+      persona:
+        "Maya, 9, home alone upstairs while her mom is at work. She heard glass break downstairs and is hiding in her bedroom closet under her coats, whispering. She answers in very short whispered phrases, never more than a few words, and goes silent if the dispatcher is loud or asks several things at once. She is brave but terrified, and she knows her address because her mom made her learn it.",
+      opening: "Someone's in my house... I'm whispering... please be quiet...",
+      voice: { provider: "Google", voice: "en-US-Journey-O", polly: "Polly.Ivy-Neural" },
+    },
+    facts: [
+      { id: "m_incident", field: "incident", label: "Incident", value: "somebody broke the back window downstairs and is walking around in the house", askCue: "what happened / what's the emergency", volunteered: true, critical: true },
+      { id: "m_address", field: "address", label: "Address", value: "27 Willow Court, the yellow house with the swing", askCue: "address / where do you live / location", maxPanic: 90, critical: true },
+      { id: "m_where", field: "patient", label: "Hiding spot", value: "I'm in my closet upstairs, in my room, under my coats", askCue: "where are you hiding / which room", critical: true },
+      { id: "m_alone", field: "patient", label: "Anyone home?", value: "just me, mom's at work, and our dog Pickle is downstairs", askCue: "is anyone else home / are you alone / parents" },
+      { id: "m_see", field: "hazard", label: "Intruder", value: "I can't see him, I hear footsteps and a man's voice downstairs", askCue: "can you see them / how many people / are they armed / what do you hear", critical: true },
+      { id: "m_lock", field: "detail", label: "Door locked?", value: "my bedroom door has a lock and I locked it", askCue: "is your door locked / is there a lock" },
+    ],
+    instructions: [
+      { id: "i_hide", label: "Stay hidden", cue: "tell her to stay hidden and not come out", reaction: "Maya whispers that she is not moving, she is staying under the coats." },
+      { id: "i_quiet", label: "Stay quiet", cue: "tell her to stay quiet / whisper / keep the phone silent", reaction: "Maya goes very quiet and only whispers one word at a time." },
+      { id: "i_line", label: "Stay on the line", cue: "tell her to keep the phone on and stay on the line with you", reaction: "Maya whispers that she will stay on the phone, please don't hang up." },
+    ],
+    events: [
+      { id: "e_steps", atSec: 50, inject: "Footsteps are coming up the stairs. Maya freezes and can barely whisper.", panicDelta: 15 },
+      { id: "e_police", atSec: 120, inject: "She hears a loud voice downstairs shouting 'police' and a dog barking.", panicDelta: -10 },
+    ],
+    closing: "I hear a policeman... he said my name... he says it's okay now. I'm coming out.",
+  },
+  {
+    id: "dana",
+    title: "Wrong Number",
+    incident: "Domestic violence (caller can't speak freely)",
+    building: 36,
+    initialPanic: 60,
+    caller: {
+      name: "Dana Whitfield",
+      age: 33,
+      persona:
+        "Dana, 33, is calling 911 from her kitchen while her partner Greg is in the next room. She cannot speak freely, so she pretends she is ordering a pizza. She answers open questions with cover talk about pizza toppings and only gives real information when the dispatcher asks calm yes/no questions. She keeps her voice flat and cheerful, and goes quiet if she thinks Greg is listening.",
+      opening: "Hi, yes, I'd like to order a large pepperoni pizza for delivery, please.",
+      voice: { provider: "Google", voice: "en-US-Journey-O", polly: "Polly.Joanna-Neural" },
+    },
+    facts: [
+      { id: "d_incident", field: "incident", label: "Incident", value: "I can't really talk, my partner is here and I need help", askCue: "is this an emergency / do you need police / are you able to talk freely (a yes/no question)", critical: true },
+      { id: "d_address", field: "address", label: "Address", value: "1150 Birch Avenue, apartment 2", askCue: "address / where should we send it / delivery address", maxPanic: 75, critical: true },
+      { id: "d_threat", field: "patient", label: "Is she hurt?", value: "yes... he hit me earlier, he's been drinking", askCue: "has he hurt you / is he violent / are you injured", critical: true },
+      { id: "d_weapon", field: "hazard", label: "Weapons", value: "yes... there's a gun in the bedroom closet", askCue: "weapons / gun / knife / anything dangerous in the home", critical: true },
+      { id: "d_kids", field: "patient", label: "Children", value: "two kids, they're asleep in the back room", askCue: "are there children / anyone else in the home" },
+      { id: "d_where", field: "detail", label: "Where is he?", value: "he's in the living room, I'm in the kitchen", askCue: "where is he right now / where are you" },
+    ],
+    instructions: [
+      { id: "i_yesno", label: "Yes/no questions", cue: "tell her to answer only yes or no, or that you understand she can't talk freely", reaction: "Dana says 'yes, that sounds fine' in her cheerful pizza-order voice." },
+      { id: "i_stay", label: "Stay on the line", cue: "tell her to stay on the line without hanging up", reaction: "Dana says 'okay, I'll hold' brightly, as if waiting on the pizza order." },
+      { id: "i_safe", label: "Safest place", cue: "tell her to move to a safer spot or leave only if it is safe", reaction: "Dana says she will 'check the oven' and quietly moves toward the back door." },
+    ],
+    events: [
+      { id: "e_greg", atSec: 55, inject: "Her partner calls out from the other room asking who she's talking to. She answers him brightly, covering, then whispers.", panicDelta: 15 },
+      { id: "e_sirens", atSec: 130, inject: "She hears distant sirens and lets out a shaky breath.", panicDelta: -10 },
+    ],
+    closing: "Oh... I think that's the delivery now. Thank you. Thank you so much.",
+  },
+  {
+    id: "tariq",
+    title: "Face Drooping",
+    incident: "Possible stroke",
+    building: 58,
+    initialPanic: 60,
+    caller: {
+      name: "Tariq Haddad",
+      age: 34,
+      persona:
+        "Tariq, 34, a software tester. His mother-in-law, Mrs. Haddad (68), was eating lunch at his table when her face started drooping and her words slurred. He is anxious and asks lots of questions, and he wants to be helpful, so he is about to give her a glass of water or an aspirin unless the dispatcher says otherwise. He's talkative and a bit disorganized.",
+      opening: "Hi, hello, something's wrong with my mother-in-law, her face is, it's drooping and she's talking funny!",
+      voice: { provider: "ElevenLabs", voice: "nPczCjzI2devNBz1zQrb", polly: "Polly.Matthew-Neural" },
+    },
+    facts: [
+      { id: "t_incident", field: "incident", label: "Incident", value: "my mother-in-law's face is drooping and she's talking funny", askCue: "what happened / what's the emergency", volunteered: true, critical: true },
+      { id: "t_address", field: "address", label: "Address", value: "905 Cedar Lane, the house with the green garage door", askCue: "address / where are you / location", maxPanic: 80, critical: true },
+      { id: "t_fast", field: "patient", label: "Face / arm / speech", value: "the right side of her face is sagging, her right arm hangs down when she tries to lift it, and her words are slurred", askCue: "face / arm / speech / can she smile / can she lift both arms / how is she talking", critical: true },
+      { id: "t_onset", field: "patient", label: "When it started", value: "about twenty minutes ago, around twelve-forty, while we were eating lunch", askCue: "when did it start / when was she last normal", critical: true },
+      { id: "t_aware", field: "patient", label: "Awake?", value: "she's awake and sitting at the table, she understands me but can't answer well", askCue: "is she awake / conscious / responding" },
+      { id: "t_meds", field: "detail", label: "Medications", value: "she takes blood thinners and blood pressure pills", askCue: "medications / medical history / blood thinners" },
+      { id: "t_dog", field: "hazard", label: "Dog in the house", value: "our dog Bruno is in the house and he barks at strangers", askCue: "any hazards / pets / dogs / animals / access for responders", critical: true },
+    ],
+    instructions: [
+      { id: "i_nofood", label: "Nothing to eat or drink", cue: "tell him NOT to give her food, water or any pills", reaction: "Tariq puts the glass of water back on the counter." },
+      { id: "i_still", label: "Keep her seated, calm", cue: "tell him to keep her sitting or lying comfortably and keep her calm", reaction: "Tariq tells her gently to stay seated and holds her hand." },
+      { id: "i_dog", label: "Secure the dog, open the door", cue: "tell him to put the dog away and unlock the front door for responders", reaction: "Tariq says he'll put Bruno in the yard and unlock the door." },
+    ],
+    events: [
+      { id: "e_worse", atSec: 70, inject: "Her speech gets worse, she is drooling a little, and Tariq panics.", panicDelta: 15 },
+      { id: "e_wife", atSec: 140, inject: "His wife Samira pulls into the driveway and runs inside.", panicDelta: -8 },
+    ],
+    closing: "I see the ambulance, they're coming up the driveway! Thank you, thank you.",
+  },
 ];
 
 export function getScenario(id: string): Scenario {
