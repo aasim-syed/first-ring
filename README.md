@@ -101,9 +101,20 @@ Set `AUTO_LANGUAGE=1` (ConversationRelay only). Deepgram `multi` speech-to-text 
 
 - **Scenario creator** (`/create`): a trainer describes a caller in plain English and the app drafts the whole scenario (facts, panic gates, timed events, scoring). `src/lib/creator.ts` validates every draft (ids, ranges, required address, no contact details), so the model can't break the engine. Trainees open a share link (`/practice?c=<id>`) and never see the answers.
 - **Keypad caller** (Noor, opt-in): a caller who can't speak answers on a keypad whose keys are read aloud by TTS (1 yes, 2 no, 3 can't answer, or her house number digit by digit). The engine picks the keys deterministically, one answer per turn, and the board shows captions. Opt-in scenarios are never used for inbound calls, shifts or the daily.
-- **Streaks and badges**: an anonymous per-browser id (no phone number) tracks a UTC-day streak and 12 badges, shown on the debrief and on `/practice`.
+- **Streaks and badges**: an anonymous per-browser id (no phone number) tracks a UTC-day streak and 16 badges, shown on the debrief and on `/practice`.
 
 After pulling these features run `pnpm db:migrate` (adds `calls.player_id` and the `custom_scenarios` table) **before** deploying.
+
+### More training features
+
+- **Talk-over scoring**: interrupting a panicked caller mid-sentence is counted and costs "Listening" points (3 of the 100).
+- **Unreliable witness**: a caller can give a wrong detail first (Tariq's house number) and only correct it when you read it back to confirm; the wrong one doesn't score.
+- **Call transfer**: hand the call to EMS, fire or police; the receiving unit asks for a handoff summary and the key facts you brief are scored as a bonus.
+- **Hang-up and call-back**: a caller left at near-max panic for two turns hangs up and rings back once, angrier, remembering what you'd learned.
+- **Voice-aware panic** (experimental, `VOICE_AWARE=1`): Media Streams forks the dispatcher's audio to `/api/media`, which stores only loudness numbers; shouting or rushing raises panic. Untested on a live line, so try one call first.
+- **Text-only mode**: type instead of speaking (no microphone), same engine and scoring.
+- **Weak-spot coaching**: the practice page suggests the caller that trains your weakest skill.
+- **Trainer dashboard** (`/trainer`): create a team code; trainees join with a nickname; a private link shows each trainee's scores, trend and weakest skill.
 
 ### Local dev with ConversationRelay
 Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (port 8081), expose it and the app with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8081`), and set `RELAY_WS_URL` + `PUBLIC_BASE_URL`.

@@ -82,6 +82,13 @@ export const env = {
     const n = Number(process.env.SILENCE_SEC ?? 9);
     return Number.isFinite(n) && n > 0 ? n : 0;
   },
+  /** Voice-aware panic: fork the dispatcher's audio (Media Streams) and react to loudness and speaking rate. */
+  get voiceAware() {
+    return process.env.VOICE_AWARE === "1";
+  },
+  get mediaUrl() {
+    return process.env.MEDIA_WS_URL || this.baseUrl.replace(/^http/, "ws") + "/api/media";
+  },
   get sendSms() {
     return process.env.SEND_SMS !== "0";
   },

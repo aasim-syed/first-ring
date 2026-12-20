@@ -67,6 +67,19 @@ CREATE TABLE IF NOT EXISTS custom_scenarios (
 );
 CREATE INDEX IF NOT EXISTS custom_scenarios_created_idx ON custom_scenarios (created_at DESC);
 
+-- Voice-aware panic: rolling loudness buckets of the dispatcher's audio (written by /api/media).
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS voice JSONB;
+
+-- Trainer dashboard: a team code trainees join, and a private admin token for the supervisor.
+CREATE TABLE IF NOT EXISTS teams (
+  code        TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  admin_token TEXT NOT NULL UNIQUE,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS team_code TEXT;
+CREATE INDEX IF NOT EXISTS calls_team_idx ON calls (team_code, created_at DESC) WHERE team_code IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS turns (
   id          BIGSERIAL PRIMARY KEY,
   call_id     TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
@@ -134,12 +147,13 @@ export async function createCall(c: {
   dailyKey?: string | null;
   player?: string | null;
   playerId?: string | null;
+  teamCode?: string | null;
 }) {
   await sql()`
-    INSERT INTO calls (id, call_sid, shift_id, scenario_id, phone, direction, state, daily_key, player, player_id)
+    INSERT INTO calls (id, call_sid, shift_id, scenario_id, phone, direction, state, daily_key, player, player_id, team_code)
     VALUES (${c.id}, ${c.callSid ?? null}, ${c.shiftId ?? null}, ${c.scenarioId},
             ${c.phone}, ${c.direction}, ${JSON.stringify(c.state)}::jsonb, ${c.dailyKey ?? null}, ${c.player ?? null},
-            ${c.playerId ?? null})`;
+            ${c.playerId ?? null}, ${c.teamCode ?? null})`;
 }
 
 export async function getCall(id: string): Promise<CallRow | null> {
@@ -330,4 +344,68 @@ export async function playerSummary(playerId: string): Promise<PlayerSummary> {
              ARRAY[]::text[]) AS badges
     FROM calls WHERE player_id = ${playerId} AND status = 'ended' AND score IS NOT NULL`) as PlayerSummary[];
   return rows[0] ?? { calls: 0, best: 0, badges: [] };
+}
+
+// ---------------------------------------------------------------------------
+// Voice-aware panic
+// ---------------------------------------------------------------------------
+
+export async function saveVoice(callId: string, buckets: { t: number; db: number }[]) {
+  await sql()`UPDATE calls SET voice = ${JSON.stringify(buckets)}::jsonb WHERE id = ${callId}`;
+}
+
+export async function getVoice(callId: string): Promise<{ t: number; db: number }[]> {
+  const rows = (await sql()`SELECT voice FROM calls WHERE id = ${callId}`) as { voice: { t: number; db: number }[] | null }[];
+  return rows[0]?.voice ?? [];
+}
+
+// ---------------------------------------------------------------------------
+// Weak-spot coaching & trainer dashboard
+// ---------------------------------------------------------------------------
+
+export type DebriefRow = {
+  id: string;
+  scenario_id: string;
+  player: string | null;
+  player_id: string | null;
+  score: number;
+  created_at: string;
+  breakdown: Debrief["breakdown"] | null;
+  badges: string[] | null;
+};
+
+/** A player's most recent finished calls (for weak-spot coaching). */
+export async function playerRecent(playerId: string, limit = 8): Promise<DebriefRow[]> {
+  return (await sql()`
+    SELECT id, scenario_id, player, player_id, score, created_at, debrief->'breakdown' AS breakdown, debrief->'badges' AS badges
+    FROM calls WHERE player_id = ${playerId} AND status = 'ended' AND score IS NOT NULL
+    ORDER BY created_at DESC LIMIT ${limit}`) as DebriefRow[];
+}
+
+export type TeamRow = { code: string; name: string; admin_token: string };
+
+export async function createTeam(code: string, name: string, adminToken: string) {
+  await sql()`INSERT INTO teams (code, name, admin_token) VALUES (${code}, ${name}, ${adminToken})`;
+}
+
+export async function getTeamByCode(code: string): Promise<TeamRow | null> {
+  const rows = (await sql()`SELECT code, name, admin_token FROM teams WHERE code = ${code}`) as TeamRow[];
+  return rows[0] ?? null;
+}
+
+export async function getTeamByToken(token: string): Promise<TeamRow | null> {
+  const rows = (await sql()`SELECT code, name, admin_token FROM teams WHERE admin_token = ${token}`) as TeamRow[];
+  return rows[0] ?? null;
+}
+
+export async function teamsLastMinute(): Promise<number> {
+  const rows = (await sql()`SELECT count(*)::int AS n FROM teams WHERE created_at > now() - interval '1 minute'`) as { n: number }[];
+  return rows[0]?.n ?? 0;
+}
+
+export async function teamCalls(code: string, limit = 600): Promise<DebriefRow[]> {
+  return (await sql()`
+    SELECT id, scenario_id, player, player_id, score, created_at, debrief->'breakdown' AS breakdown, debrief->'badges' AS badges
+    FROM calls WHERE team_code = ${code} AND status = 'ended' AND score IS NOT NULL
+    ORDER BY created_at DESC LIMIT ${limit}`) as DebriefRow[];
 }

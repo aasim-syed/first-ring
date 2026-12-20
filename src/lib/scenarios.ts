@@ -2,6 +2,9 @@
 // facts the caller has been asked for, so it can't make up an address or leak
 // a hazard early.
 
+export type Agency = "ems" | "fire" | "police";
+export const AGENCY_NAME: Record<Agency, string> = { ems: "EMS dispatch", fire: "Fire dispatch", police: "Police dispatch" };
+
 export type FactField = "address" | "incident" | "patient" | "hazard" | "detail";
 
 export type Fact = {
@@ -19,6 +22,8 @@ export type Fact = {
   volunteered?: boolean;
   /** Required for full marks. */
   critical?: boolean;
+  /** An unreliable witness: the wrong detail said first. Asking again (e.g. reading it back to confirm) makes them correct themselves to `value`. */
+  wrongFirst?: string;
   /** Keypad scenarios only: which key the caller presses for this fact (yes = 1, no = 2). Default yes. */
   answer?: "yes" | "no";
   /** Keypad scenarios only: digits to send instead, e.g. a house number. */
@@ -56,6 +61,8 @@ export type Scenario = {
   incident: string;
   /** "dtmf": the caller cannot speak and answers on a keypad that is read aloud by TTS (1 yes, 2 no, 3 can't answer). */
   mode?: "voice" | "dtmf";
+  /** The agency this call should be handed to (the dispatcher may transfer and give a handoff summary for bonus points). */
+  agency?: Agency;
   /** Keep out of random picks (inbound calls, shifts, daily) so judges and first-timers get a normal call. */
   optIn?: boolean;
   /** Spoken to the trainee before the line connects; overrides the default intro. */
@@ -74,6 +81,7 @@ export type Scenario = {
 export const SCENARIOS: Scenario[] = [
   {
     id: "frank",
+    agency: "ems",
     title: "Not Breathing",
     incident: "Cardiac arrest",
     building: 27,
@@ -109,6 +117,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "harold",
+    agency: "fire",
     title: "Smoke in the Kitchen",
     incident: "Structure fire",
     building: 9,
@@ -142,6 +151,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "jess",
+    agency: "ems",
     title: "Highway 9",
     incident: "Vehicle collision",
     building: 50,
@@ -175,6 +185,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "maya",
+    agency: "police",
     title: "Under the Bed",
     incident: "Home break-in (child hiding)",
     building: 14,
@@ -208,6 +219,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "dana",
+    agency: "police",
     title: "Wrong Number",
     incident: "Domestic violence (caller can't speak freely)",
     building: 36,
@@ -241,6 +253,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "tariq",
+    agency: "ems",
     title: "Face Drooping",
     incident: "Possible stroke",
     building: 58,
@@ -255,7 +268,7 @@ export const SCENARIOS: Scenario[] = [
     },
     facts: [
       { id: "t_incident", field: "incident", label: "Incident", value: "my mother-in-law's face is drooping and she's talking funny", askCue: "what happened / what's the emergency", volunteered: true, critical: true },
-      { id: "t_address", field: "address", label: "Address", value: "905 Cedar Lane, the house with the green garage door", askCue: "address / where are you / location", maxPanic: 80, critical: true },
+      { id: "t_address", field: "address", label: "Address", value: "905 Cedar Lane, the house with the green garage door", wrongFirst: "909 Cedar Lane, the house with the green garage door", askCue: "address / where are you / location / read the address back to confirm it", maxPanic: 80, critical: true },
       { id: "t_fast", field: "patient", label: "Face / arm / speech", value: "the right side of her face is sagging, her right arm hangs down when she tries to lift it, and her words are slurred", askCue: "face / arm / speech / can she smile / can she lift both arms / how is she talking", critical: true },
       { id: "t_onset", field: "patient", label: "When it started", value: "about twenty minutes ago, around twelve-forty, while we were eating lunch", askCue: "when did it start / when was she last normal", critical: true },
       { id: "t_aware", field: "patient", label: "Awake?", value: "she's awake and sitting at the table, she understands me but can't answer well", askCue: "is she awake / conscious / responding" },
@@ -275,6 +288,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: "noor",
+    agency: "ems",
     title: "Silent Line",
     incident: "Anaphylaxis (caller cannot speak)",
     mode: "dtmf",

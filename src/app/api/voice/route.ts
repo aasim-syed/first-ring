@@ -50,8 +50,13 @@ export async function POST(req: Request) {
   }
 
   const done = xmlEscape(`${env.baseUrl}/api/voice/done?callId=${callId}`);
+  // Voice-aware panic: fork a copy of the dispatcher's audio to /api/media (loudness only, nothing is stored).
+  const fork = env.voiceAware
+    ? `<Start><Stream url="${xmlEscape(env.mediaUrl)}" track="inbound_track"><Parameter name="callId" value="${callId}"/><Parameter name="sig" value="${signCallId(callId)}"/></Stream></Start>`
+    : "";
   return twiml(
     intro +
+      fork +
       `<Connect action="${done}">` +
       `<ConversationRelay url="${xmlEscape(env.relayUrl)}" ttsProvider="${s.caller.voice.provider}" voice="${xmlEscape(s.caller.voice.voice)}" ${env.autoLanguage ? 'transcriptionLanguage="multi" ttsLanguage="en-US" transcriptionProvider="Deepgram" speechModel="nova-3-general"' : 'language="en-US"'} dtmfDetection="true"${env.talkOver ? ' includeInPrompt="turn-state" partialPrompts="true"' : ""}>` +
       (env.autoLanguage ? languageTwiml(s.caller.voice, xmlEscape) : "") +
