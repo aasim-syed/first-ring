@@ -1,6 +1,9 @@
-import { claimEnd, getCall, saveDebrief, type Debrief } from "./db";
+import { claimEnd, getCall, playerDays, saveDebrief, type Debrief } from "./db";
+import { computeStreak, streakBadges } from "./badges";
+import { callBadges } from "./call-badges";
+import { dailyKey } from "./daily";
 import { coachNotes, scoreCall } from "./engine";
-import { getScenario } from "./scenarios";
+import { scenarioOfRow } from "./scenarios";
 import { env } from "./env";
 import { sendSms } from "./twilio";
 
@@ -16,11 +19,23 @@ export async function finalizeCall(callId: string): Promise<Debrief | null> {
 
   const base = scoreCall(row.state);
   const notes = await coachNotes(row.state, base.score);
-  const debrief: Debrief = { ...base, ...notes };
+  const badges: string[] = callBadges(row.state, base.score, base.timeToAddressSec);
+  let streak: number | undefined;
+  if (row.player_id) {
+    try {
+      // This call just ended, so make sure today counts even before its score row is visible.
+      const today = dailyKey();
+      streak = computeStreak([...(await playerDays(row.player_id)), today], today).current;
+      badges.push(...streakBadges(streak));
+    } catch (err) {
+      console.error("streak", err); // badges are a bonus: never lose the debrief over them
+    }
+  }
+  const debrief: Debrief = { ...base, ...notes, badges, ...(streak ? { streak } : {}) };
   await saveDebrief(callId, debrief);
 
   if (row.phone && !row.state.guardTriggered) {
-    const s = getScenario(row.scenario_id);
+    const s = scenarioOfRow(row);
     await sendSms(
       row.phone,
       `FIRST RING debrief: ${s.caller.name} (${s.incident})\n` +

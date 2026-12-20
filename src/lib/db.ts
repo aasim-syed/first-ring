@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { env } from "./env";
 import type { CallState } from "./engine";
+import type { Scenario } from "./scenarios";
 
 type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown>;
 let _sql: Sql | null = null;
@@ -52,6 +53,20 @@ ALTER TABLE calls ADD COLUMN IF NOT EXISTS daily_key TEXT;
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS player TEXT;
 CREATE INDEX IF NOT EXISTS calls_daily_idx ON calls (daily_key, score DESC) WHERE daily_key IS NOT NULL;
 
+-- Streaks & badges: an anonymous per-browser id (never a phone number).
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS player_id TEXT;
+CREATE INDEX IF NOT EXISTS calls_player_idx ON calls (player_id, created_at DESC) WHERE player_id IS NOT NULL;
+
+-- Scenario creator: trainer-written callers, reachable only by their unguessable id.
+CREATE TABLE IF NOT EXISTS custom_scenarios (
+  id          TEXT PRIMARY KEY,
+  scenario    JSONB NOT NULL,
+  prompt      TEXT NOT NULL,
+  creator_id  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS custom_scenarios_created_idx ON custom_scenarios (created_at DESC);
+
 CREATE TABLE IF NOT EXISTS turns (
   id          BIGSERIAL PRIMARY KEY,
   call_id     TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
@@ -75,6 +90,10 @@ export type CallRow = {
   state: CallState | null;
   score: number | null;
   debrief: Debrief | null;
+  /** Anonymous browser id behind streaks and badges. */
+  player_id?: string | null;
+  /** Only on list queries that select `state->'custom'`. */
+  custom?: Scenario | null;
   created_at: string;
   ended_at: string | null;
 };
@@ -96,6 +115,10 @@ export type Debrief = {
   finalPanic: number;
   summary: string;
   tip: string;
+  /** Badge ids earned on this call (see badges.ts). */
+  badges?: string[];
+  /** Consecutive UTC days with a finished call, counting this one. */
+  streak?: number;
 };
 
 type Rows<T> = T[];
@@ -110,11 +133,13 @@ export async function createCall(c: {
   state: CallState;
   dailyKey?: string | null;
   player?: string | null;
+  playerId?: string | null;
 }) {
   await sql()`
-    INSERT INTO calls (id, call_sid, shift_id, scenario_id, phone, direction, state, daily_key, player)
+    INSERT INTO calls (id, call_sid, shift_id, scenario_id, phone, direction, state, daily_key, player, player_id)
     VALUES (${c.id}, ${c.callSid ?? null}, ${c.shiftId ?? null}, ${c.scenarioId},
-            ${c.phone}, ${c.direction}, ${JSON.stringify(c.state)}::jsonb, ${c.dailyKey ?? null}, ${c.player ?? null})`;
+            ${c.phone}, ${c.direction}, ${JSON.stringify(c.state)}::jsonb, ${c.dailyKey ?? null}, ${c.player ?? null},
+            ${c.playerId ?? null})`;
 }
 
 export async function getCall(id: string): Promise<CallRow | null> {
@@ -173,7 +198,7 @@ export async function saveDebrief(id: string, debrief: Debrief) {
 
 export async function recentCalls(limit = 12): Promise<CallRow[]> {
   return (await sql()`
-    SELECT id, scenario_id, phone, direction, status, score, created_at, ended_at, shift_id
+    SELECT id, scenario_id, state->'custom' AS custom, phone, direction, status, score, created_at, ended_at, shift_id
     FROM calls ORDER BY created_at DESC LIMIT ${limit}`) as Rows<CallRow>;
 }
 
@@ -232,11 +257,11 @@ export async function publishCall(id: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-export type PublicCall = { id: string; scenario_id: string; score: number; rank: string | null; difficulty: string | null; created_at: string };
+export type PublicCall = { id: string; scenario_id: string; custom: Scenario | null; score: number; rank: string | null; difficulty: string | null; created_at: string };
 
 export async function publicCalls(limit = 24): Promise<PublicCall[]> {
   return (await sql()`
-    SELECT id, scenario_id, score, debrief->>'rank' AS rank, state->>'difficulty' AS difficulty, created_at
+    SELECT id, scenario_id, state->'custom' AS custom, score, debrief->>'rank' AS rank, state->>'difficulty' AS difficulty, created_at
     FROM calls WHERE is_public ORDER BY score DESC, created_at DESC LIMIT ${limit}`) as PublicCall[];
 }
 
@@ -258,4 +283,51 @@ export async function dailyAttempts(key: string, player: string): Promise<number
   const rows = (await sql()`
     SELECT count(*)::int AS n FROM calls WHERE daily_key = ${key} AND lower(player) = lower(${player})`) as { n: number }[];
   return rows[0]?.n ?? 0;
+}
+
+// ---------------------------------------------------------------------------
+// Scenario creator
+// ---------------------------------------------------------------------------
+
+export async function saveCustomScenario(id: string, scenario: Scenario, prompt: string, creatorId: string | null) {
+  await sql()`
+    INSERT INTO custom_scenarios (id, scenario, prompt, creator_id)
+    VALUES (${id}, ${JSON.stringify(scenario)}::jsonb, ${prompt}, ${creatorId})`;
+}
+
+export async function getCustomScenario(id: string): Promise<Scenario | null> {
+  const rows = (await sql()`SELECT scenario FROM custom_scenarios WHERE id = ${id}`) as { scenario: Scenario }[];
+  return rows[0]?.scenario ?? null;
+}
+
+/** Cheap abuse guard: every generation costs LLM quota. */
+export async function customScenariosLastMinute(): Promise<number> {
+  const rows = (await sql()`
+    SELECT count(*)::int AS n FROM custom_scenarios WHERE created_at > now() - interval '1 minute'`) as { n: number }[];
+  return rows[0]?.n ?? 0;
+}
+
+// ---------------------------------------------------------------------------
+// Streaks & badges
+// ---------------------------------------------------------------------------
+
+/** UTC days ("2026-12-20") on which this player finished a scored call. */
+export async function playerDays(playerId: string): Promise<string[]> {
+  const rows = (await sql()`
+    SELECT DISTINCT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS d
+    FROM calls WHERE player_id = ${playerId} AND status = 'ended' AND score IS NOT NULL`) as { d: string }[];
+  return rows.map((r) => r.d);
+}
+
+export type PlayerSummary = { calls: number; best: number; badges: string[] };
+
+export async function playerSummary(playerId: string): Promise<PlayerSummary> {
+  const rows = (await sql()`
+    SELECT count(*)::int AS calls, coalesce(max(score), 0)::int AS best,
+           coalesce(
+             (SELECT array_agg(DISTINCT b) FROM calls c2, jsonb_array_elements_text(coalesce(c2.debrief->'badges', '[]'::jsonb)) b
+              WHERE c2.player_id = ${playerId}),
+             ARRAY[]::text[]) AS badges
+    FROM calls WHERE player_id = ${playerId} AND status = 'ended' AND score IS NOT NULL`) as PlayerSummary[];
+  return rows[0] ?? { calls: 0, best: 0, badges: [] };
 }

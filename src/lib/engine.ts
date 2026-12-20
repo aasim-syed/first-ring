@@ -3,7 +3,7 @@
 
 import { DEFAULT_LANG, LANGUAGES, getLang } from "./languages";
 import { jsonChat, streamChat, type ChatMessage } from "./groq";
-import { getScenario, type Scenario } from "./scenarios";
+import { getScenario, scenarioOf, type Scenario } from "./scenarios";
 import { rankFor } from "./rank";
 
 // Vercel Hobby caps functions at 300s; wrap up before that (or before MAX_CALL_SECONDS).
@@ -23,6 +23,8 @@ export type Tone = "calm" | "neutral" | "rushed" | "harsh" | "empathetic";
 
 export type CallState = {
   scenarioId: string;
+  /** Trainer-made caller (scenario creator). Built-in callers are looked up by scenarioId instead. */
+  custom?: Scenario;
   /** Absent on calls created before difficulty existed; treat as "normal". */
   difficulty?: Difficulty;
   startedAt: number; // ms epoch; set on first dispatcher utterance
@@ -48,11 +50,12 @@ export type CallState = {
 const clampPanic = (p: number) => Math.max(0, Math.min(100, Math.round(p)));
 const diffOf = (state: CallState) => DIFFICULTY[state.difficulty ?? "normal"];
 
-export function newState(scenarioId: string, difficulty: Difficulty = "normal"): CallState {
-  const s = getScenario(scenarioId);
+export function newState(scenarioId: string, difficulty: Difficulty = "normal", custom?: Scenario): CallState {
+  const s = custom ?? getScenario(scenarioId);
   const start = clampPanic(s.initialPanic + DIFFICULTY[difficulty].startPanic);
   return {
     scenarioId,
+    ...(custom ? { custom } : {}),
     difficulty,
     startedAt: 0,
     panic: start,
@@ -278,7 +281,46 @@ export type TurnResult = {
   plan: TurnPlan;
   latencyMs: number;
   end: boolean;
+  /** Keypad scenarios: the tones the caller "presses". `reply` then holds the caption shown on the board. */
+  digits?: string;
 };
+
+// ---------------------------------------------------------------------------
+// Keypad callers (mode "dtmf"): no LLM in the reply path. The engine decides
+// exactly which keys are pressed, so a caller who can't speak is still fair.
+// ---------------------------------------------------------------------------
+
+export const KEY = { yes: "1", no: "2", cant: "3" } as const;
+
+/** A silent caller can only answer one thing at a time: extra answers are held back so they aren't scored as given. */
+export function limitToOneAnswer(state: CallState, plan: TurnPlan): string[] {
+  const held = plan.newlyRevealed.slice(1);
+  for (const id of held) {
+    state.revealed = state.revealed.filter((r) => r !== id);
+    delete state.firstRevealSec[id];
+  }
+  plan.newlyRevealed = plan.newlyRevealed.slice(0, 1);
+  return held;
+}
+
+export function keypadReply(s: Scenario, state: CallState, plan: TurnPlan, held: string[] = []): { digits: string; caption: string } {
+  const parts: { digits: string; text: string }[] = [];
+  for (const id of plan.newlyRevealed) {
+    const f = s.facts.find((f) => f.id === id)!;
+    parts.push({ digits: f.digits ?? (f.answer === "no" ? KEY.no : KEY.yes), text: `${f.label}: ${f.value}` });
+  }
+  for (const id of plan.newlyGiven) {
+    const i = s.instructions.find((i) => i.id === id)!;
+    parts.push({ digits: KEY.yes, text: i.reaction });
+  }
+  for (const e of plan.events) parts.push({ digits: KEY.cant, text: e });
+  if (held.length) parts.push({ digits: KEY.cant, text: "Can only answer one question at a time. Ask again, one thing at a time." });
+  else if (plan.blocked.length) parts.push({ digits: KEY.cant, text: "Too panicked to answer that yet. Calm her first." });
+  if (state.wrapUp) parts.push({ digits: KEY.yes, text: s.closing });
+  if (!parts.length) parts.push({ digits: KEY.cant, text: "Can't answer that on a keypad. Ask a yes or no question." });
+  const digits = parts.map((p) => p.digits).join("");
+  return { digits, caption: `Keypad ${digits.split("").join(" ")}: ${parts.map((p) => p.text).join(" · ")}` };
+}
 
 /**
  * Runs one full conversational turn. Mutates `state`.
@@ -293,7 +335,7 @@ export async function runTurn(
   const t0 = Date.now();
   if (lang) state.lang = lang;
   if (!state.startedAt) state.startedAt = t0;
-  const s = getScenario(state.scenarioId);
+  const s = scenarioOf(state);
 
   const a: Analysis = isRealEmergency(utterance)
     ? { asked: [], gave: [], tone: "neutral", repeated: false, real_emergency: true }
@@ -307,6 +349,14 @@ export async function runTurn(
     onToken?.(guard);
     state.history.push({ role: "assistant", content: guard });
     return { reply: guard, plan, latencyMs: Date.now() - t0, end: true };
+  }
+
+  if (s.mode === "dtmf") {
+    const held = limitToOneAnswer(state, plan);
+    const { digits, caption } = keypadReply(s, state, plan, held);
+    state.history.push({ role: "assistant", content: caption });
+    state.turnCount++;
+    return { reply: caption, plan, latencyMs: Date.now() - t0, end: state.wrapUp, digits };
   }
 
   let first = 0;
@@ -336,7 +386,8 @@ export async function runTurn(
 }
 
 /** Silence handling: the dispatcher went quiet. Panic climbs; after 3 nudges the caller hangs up. */
-export function silenceNudge(state: CallState): { line: string; hangup: boolean } {
+export function silenceNudge(state: CallState): { line: string; hangup: boolean; digits?: string } {
+  if (scenarioOf(state).mode === "dtmf") return keypadSilence(state);
   const l = getLang(state.lang);
   const n = state.silenceNudges ?? 0;
   state.silenceNudges = n + 1;
@@ -353,8 +404,24 @@ export function silenceNudge(state: CallState): { line: string; hangup: boolean 
   return { line, hangup: false };
 }
 
+function keypadSilence(state: CallState): { line: string; hangup: boolean; digits?: string } {
+  const n = state.silenceNudges ?? 0;
+  state.silenceNudges = n + 1;
+  state.panic = clampPanic(state.panic + 8);
+  state.panicSeries.push({ t: elapsedSec(state), panic: state.panic });
+  if (n >= 3) {
+    state.silenceHangup = true;
+    state.wrapUp = true;
+    return { line: "The line goes quiet. The caller dropped the call.", hangup: true };
+  }
+  const line = `Keypad 3 3 3: still there, can't speak, waiting for you.`;
+  if (state.turnCount > 0) state.history.push({ role: "assistant", content: line });
+  return { line, hangup: false, digits: "333" };
+}
+
 /** A panicked caller talks over a long, rambling dispatcher turn. Returns a short cut-in or null. */
 export function cutInLine(state: CallState, partial: string, nowMs = Date.now(), lastCutInMs = 0): string | null {
+  if (scenarioOf(state).mode === "dtmf") return null; // a silent caller can't cut in
   const words = partial.trim().split(/\s+/).filter(Boolean).length;
   const needed = state.difficulty === "hard" ? 8 : 14;
   if (state.panic < 65 || words < needed || nowMs - lastCutInMs < 15000) return null;
@@ -375,7 +442,7 @@ export function applyInterrupt(state: CallState, heard: string) {
 export { rankFor };
 
 export function scoreCall(state: CallState) {
-  const s = getScenario(state.scenarioId);
+  const s = scenarioOf(state);
   const has = (id: string) => state.revealed.includes(id);
   const crit = (field: string) => s.facts.filter((f) => f.critical && f.field === field);
 
@@ -404,7 +471,7 @@ export function scoreCall(state: CallState) {
 }
 
 export async function coachNotes(state: CallState, score: number) {
-  const s = getScenario(state.scenarioId);
+  const s = scenarioOf(state);
   const transcript = state.history
     .map((h) => `${h.role === "user" ? "DISPATCHER" : "CALLER"}: ${h.content}`)
     .join("\n");

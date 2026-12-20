@@ -1,7 +1,96 @@
 // A scripted replay of a Frank call so the dispatch board can be shown without
 // a backend (for the landing page, the video, and judges).
 import type { CallView } from "./call-view";
-import { getScenario, publicScenario } from "./scenarios";
+import type { PublicScenario } from "./scenarios";
+
+// NOTE: this file ships to the browser (the live board plays the demo client-side), so it must
+// NOT import scenarios.ts, which holds every caller's ground-truth answers. This is a static
+// snapshot of Frank's public view and the few fact values the demo reveals;
+// tests/engine.test.ts fails if it drifts from scenarios.ts.
+export const FRANK_PUBLIC: PublicScenario = {
+  "id": "frank",
+  "title": "Not Breathing",
+  "incident": "Cardiac arrest",
+  "mode": "voice",
+  "building": 27,
+  "caller": {
+    "name": "Frank Delgado",
+    "age": 58
+  },
+  "facts": [
+    {
+      "id": "f_incident",
+      "field": "incident",
+      "label": "Incident",
+      "critical": true
+    },
+    {
+      "id": "f_address",
+      "field": "address",
+      "label": "Address",
+      "critical": true
+    },
+    {
+      "id": "f_cross",
+      "field": "address",
+      "label": "Cross street",
+      "critical": false
+    },
+    {
+      "id": "f_conscious",
+      "field": "patient",
+      "label": "Conscious?",
+      "critical": true
+    },
+    {
+      "id": "f_breathing",
+      "field": "patient",
+      "label": "Breathing?",
+      "critical": true
+    },
+    {
+      "id": "f_age",
+      "field": "patient",
+      "label": "Patient age",
+      "critical": false
+    },
+    {
+      "id": "f_history",
+      "field": "detail",
+      "label": "History",
+      "critical": false
+    },
+    {
+      "id": "f_door",
+      "field": "hazard",
+      "label": "Access",
+      "critical": true
+    }
+  ],
+  "instructions": [
+    {
+      "id": "i_floor",
+      "label": "Flat on her back"
+    },
+    {
+      "id": "i_cpr",
+      "label": "Chest compressions"
+    },
+    {
+      "id": "i_door",
+      "label": "Unlock the door"
+    }
+  ]
+};
+export const FRANK_VALUES: Record<string, string> = {
+  "f_incident": "Rosa collapsed on the kitchen floor and isn't breathing right",
+  "f_address": "412 Alder Street, apartment 3B",
+  "f_conscious": "she won't wake up, she doesn't answer when I shake her",
+  "f_breathing": "she's making weird gasping sounds, like snoring, but not really breathing",
+  "f_door": "the front door is locked, and there's a buzzer downstairs",
+  "f_history": "she has a heart condition, she takes pills for it"
+};
+const FRANK_INITIAL_PANIC = 85;
 
 type Beat = {
   at: number;
@@ -56,12 +145,11 @@ const DEBRIEF = {
 export const DEMO_DURATION = 110;
 
 export function demoView(t: number): CallView {
-  const s = getScenario("frank");
   const beats = BEATS.filter((b) => b.at <= t);
   const revealed: CallView["revealed"] = [];
   const given: string[] = [];
   beats.forEach((b) => {
-    b.reveal?.forEach((id) => revealed.push({ id, value: s.facts.find((f) => f.id === id)!.value, at: b.at }));
+    b.reveal?.forEach((id) => revealed.push({ id, value: FRANK_VALUES[id], at: b.at }));
     b.give?.forEach((id) => given.push(id));
   });
   const ended = t >= DEMO_DURATION;
@@ -69,10 +157,10 @@ export function demoView(t: number): CallView {
     id: "demo",
     status: ended ? "ended" : beats.length ? "live" : "ringing",
     shiftId: null,
-    scenario: publicScenario(s),
+    scenario: FRANK_PUBLIC,
     elapsed: Math.min(t, 104),
-    panic: beats.at(-1)?.panic ?? s.initialPanic,
-    panicSeries: [{ t: 0, panic: s.initialPanic }, ...beats.filter((b) => b.d).map((b) => ({ t: b.at, panic: b.panic }))],
+    panic: beats.at(-1)?.panic ?? FRANK_INITIAL_PANIC,
+    panicSeries: [{ t: 0, panic: FRANK_INITIAL_PANIC }, ...beats.filter((b) => b.d).map((b) => ({ t: b.at, panic: b.panic }))],
     revealed,
     given,
     turns: beats.map((b, i) => ({

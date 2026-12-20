@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { LiveCall } from "@/app/call/[id]/live-call";
 import { cn } from "cn";
 import { DIFFICULTY_PICKS, PICKS } from "@/lib/picks";
+import { getPlayerId } from "@/lib/player-client";
 
 type Phase = "idle" | "connecting" | "live" | "ended";
 
@@ -22,6 +23,8 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
   const [difficulty, setDifficulty] = useState<string>("normal");
   const [player, setPlayer] = useState("");
   const [callId, setCallId] = useState<string | null>(null);
+  /** A trainer-made caller, from a /practice?c=<id> link. */
+  const [custom, setCustom] = useState<{ id: string; title: string; name: string; incident: string } | null>(null);
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const device = useRef<Device | null>(null);
@@ -38,6 +41,15 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
     if (daily) setPlayer(localStorage.getItem("fr-player") ?? "");
   }, [daily]);
 
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("c");
+    if (daily || !id || !/^c[0-9a-f]{16}$/.test(id)) return;
+    fetch(`/api/scenarios/${id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => s && setCustom({ id, title: s.title, name: s.caller.name, incident: s.incident }))
+      .catch(() => {});
+  }, [daily]);
+
   async function answer() {
     if (daily) localStorage.setItem("fr-player", player);
     setPhase("connecting");
@@ -47,7 +59,11 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
       const res = await fetch("/api/browser-call", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(daily ? { daily: true, player } : { scenario: pick, difficulty }),
+        body: JSON.stringify(
+          daily
+            ? { daily: true, player, playerId: getPlayerId() }
+            : { scenario: pick, difficulty, custom: custom?.id, playerId: getPlayerId() },
+        ),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Couldn't start the call");
@@ -102,7 +118,13 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
             />
           </label>
         )}
-        <div className={cn("flex flex-wrap gap-2", daily && "hidden")}>
+        {custom && (
+          <p className="max-w-xl rounded-lg border border-m-blue/40 bg-m-blue/10 px-3 py-2 text-sm">
+            Trainer-made caller: <span className="font-medium">{custom.name}</span> · {custom.incident}. {" "}
+            <button className="underline underline-offset-2" onClick={() => setCustom(null)}>Play the built-in callers instead</button>
+          </p>
+        )}
+        <div className={cn("flex flex-wrap gap-2", (daily || custom) && "hidden")}>
           {PICK_OPTIONS.map((p) => (
             <button
               key={p.label}

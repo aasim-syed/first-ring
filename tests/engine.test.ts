@@ -382,3 +382,275 @@ test("daily challenge is deterministic per day and nicknames are validated", asy
   assert.equal(cleanPlayer("<script>"), null);
   assert.equal(cleanPlayer(42), null);
 });
+
+// ---------------------------------------------------------------------------
+// Keypad (DTMF) callers
+// ---------------------------------------------------------------------------
+import { keypadReply, limitToOneAnswer, silenceNudge } from "../src/lib/engine";
+import { POOL, randomScenarioId, scenarioOf, shuffledScenarioIds } from "../src/lib/scenarios";
+
+test("opt-in scenarios never come up unannounced (inbound calls, shifts, daily)", async () => {
+  const { dailyScenarioId } = await import("../src/lib/daily");
+  assert.ok(SCENARIOS.some((s) => s.optIn), "expected at least one opt-in scenario");
+  assert.ok(POOL.every((s) => !s.optIn));
+  for (let i = 0; i < 100; i++) assert.ok(!getScenario(randomScenarioId()).optIn);
+  assert.ok(shuffledScenarioIds().every((id) => !getScenario(id).optIn));
+  for (let d = 1; d <= 60; d++) assert.ok(!getScenario(dailyScenarioId(`2027-02-${String(d).padStart(2, "0")}`)).optIn);
+});
+
+test("keypad caller: yes/no keys, house number digits, and a caption for the board", () => {
+  const s = getScenario("noor");
+  assert.equal(s.mode, "dtmf");
+  const st = newState("noor");
+  const first = applyRules(s, st, analysis({}));
+  assert.deepEqual(keypadReply(s, st, first).digits, "1"); // volunteers "emergency? yes"
+
+  const addr = applyRules(s, st, analysis({ tone: "calm", asked: ["n_address"] }));
+  const a = keypadReply(s, st, addr);
+  assert.equal(a.digits, "2417");
+  assert.match(a.caption, /^Keypad 2 4 1 7:/);
+
+  const no = applyRules(s, st, analysis({ tone: "calm", asked: ["n_breath"] }));
+  assert.equal(keypadReply(s, st, no).digits, "2"); // "can you breathe?" -> no
+});
+
+test("keypad caller answers one thing at a time; extra answers are held back and not scored", () => {
+  const s = getScenario("noor");
+  const st = newState("noor");
+  applyRules(s, st, analysis({})); // first turn
+  const plan = applyRules(s, st, analysis({ tone: "calm", asked: ["n_allergy", "n_epi", "n_door"] }));
+  assert.equal(plan.newlyRevealed.length, 3);
+  const held = limitToOneAnswer(st, plan);
+  assert.deepEqual(plan.newlyRevealed, ["n_allergy"]);
+  assert.deepEqual(held, ["n_epi", "n_door"]);
+  assert.ok(st.revealed.includes("n_allergy") && !st.revealed.includes("n_epi") && !st.revealed.includes("n_door"));
+  assert.equal(st.firstRevealSec["n_epi"], undefined);
+  const r = keypadReply(s, st, plan, held);
+  assert.equal(r.digits, "13"); // yes, then "one question at a time"
+  // asking again later works
+  const again = applyRules(s, st, analysis({ tone: "calm", asked: ["n_epi"] }));
+  assert.deepEqual(again.newlyRevealed, ["n_epi"]);
+});
+
+test("keypad caller presses 3 when the question can't be answered, or when panic blocks it", () => {
+  const s = getScenario("noor");
+  const st = newState("noor");
+  applyRules(s, st, analysis({}));
+  const none = applyRules(s, st, analysis({ tone: "neutral" }));
+  assert.equal(keypadReply(s, st, none).digits, "3");
+
+  const hot = newState("noor");
+  hot.panic = 100;
+  applyRules(s, hot, analysis({}));
+  const blocked = applyRules(s, hot, analysis({ tone: "harsh", asked: ["n_address"] }));
+  assert.deepEqual(blocked.blocked, ["n_address"]);
+  assert.equal(keypadReply(s, hot, blocked).digits, "3");
+});
+
+test("keypad caller: instructions are 'yes' taps, silence taps 333 and the line drops on the 4th", () => {
+  const s = getScenario("noor");
+  const st = newState("noor");
+  applyRules(s, st, analysis({}));
+  const plan = applyRules(s, st, analysis({ tone: "calm", gave: ["i_epi"] }));
+  assert.equal(keypadReply(s, st, plan).digits, "1");
+
+  const quiet = newState("noor");
+  quiet.turnCount = 1;
+  assert.equal(silenceNudge(quiet).digits, "333");
+  silenceNudge(quiet);
+  silenceNudge(quiet);
+  const last = silenceNudge(quiet);
+  assert.ok(last.hangup && !last.digits && quiet.silenceHangup);
+});
+
+test("a perfect keypad call scores like any other call", () => {
+  const s = getScenario("noor");
+  const st = newState("noor");
+  st.panic = 10;
+  st.revealed = s.facts.map((f) => f.id);
+  for (const f of s.facts) st.firstRevealSec[f.id] = 15;
+  st.given = s.instructions.map((i) => i.id);
+  assert.ok(scoreCall(st).score >= 90);
+});
+
+// ---------------------------------------------------------------------------
+// Streaks & badges
+// ---------------------------------------------------------------------------
+import { BADGE_IDS, BADGES, computeStreak, streakBadges } from "../src/lib/badges";
+import { callBadges } from "../src/lib/call-badges";
+
+test("streak: counts consecutive UTC days, survives until the end of tomorrow, resets after a gap", () => {
+  assert.deepEqual(computeStreak([], "2027-01-10"), { current: 0, longest: 0, playedToday: false });
+  assert.deepEqual(computeStreak(["2027-01-10"], "2027-01-10"), { current: 1, longest: 1, playedToday: true });
+  const run = ["2027-01-08", "2027-01-09", "2027-01-10"];
+  assert.equal(computeStreak(run, "2027-01-10").current, 3);
+  // Hasn't played yet today: the streak is still alive
+  assert.deepEqual(computeStreak(run, "2027-01-11"), { current: 3, longest: 3, playedToday: false });
+  // Missed a whole day: current resets but the longest run is remembered
+  assert.deepEqual(computeStreak(run, "2027-01-12"), { current: 0, longest: 3, playedToday: false });
+  // Duplicates, disorder, and month/year rollovers
+  assert.equal(computeStreak(["2027-01-01", "2026-12-31", "2026-12-30", "2026-12-31"], "2027-01-01").current, 3);
+  assert.equal(computeStreak(["2027-01-03", "2027-01-01", "2027-01-02", "2026-12-20"], "2027-01-03").longest, 3);
+  assert.deepEqual(streakBadges(2), []);
+  assert.deepEqual(streakBadges(3), ["streak-3"]);
+  assert.deepEqual(streakBadges(9), ["streak-3", "streak-7"]);
+});
+
+test("badge catalog has unique ids and every per-call badge id is in it", () => {
+  assert.equal(new Set(BADGES.map((b) => b.id)).size, BADGES.length);
+  const s = getScenario("frank");
+  const st = newState("frank", "hard");
+  st.panicSeries = [{ t: 0, panic: 95 }, { t: 40, panic: 30 }];
+  st.panic = 30;
+  st.turnCount = 6;
+  st.toneLog = ["calm", "empathetic", "calm", "calm", "calm", "calm"];
+  st.revealed = s.facts.map((f) => f.id);
+  st.given = s.instructions.map((i) => i.id);
+  st.lang = "es";
+  const got = callBadges(st, 92, 22);
+  for (const id of ["fast-locate", "calm-voice", "full-picture", "by-the-book", "steady-hands", "ace", "hard-hitter", "polyglot"]) {
+    assert.ok(got.includes(id as never), `missing ${id}`);
+  }
+  assert.ok(got.every((b) => BADGE_IDS.has(b)));
+  assert.ok(!got.includes("silent-signal" as never) && !got.includes("off-script" as never));
+});
+
+test("badges are not handed out for weak or rushed calls", () => {
+  const st = newState("frank");
+  st.turnCount = 5;
+  st.toneLog = ["rushed", "calm", "calm", "calm", "calm"];
+  st.panic = 80;
+  const got = callBadges(st, 35, null);
+  assert.deepEqual(got, []);
+});
+
+test("keypad and trainer-made calls earn their own badges", () => {
+  const st = newState("noor");
+  assert.ok(callBadges(st, 65, 40).includes("silent-signal"));
+  assert.ok(!callBadges(st, 50, 40).includes("silent-signal"));
+});
+
+// ---------------------------------------------------------------------------
+// Scenario creator
+// ---------------------------------------------------------------------------
+import { CreatorError, buildScenario, buildingFor } from "../src/lib/creator";
+
+const draft = () => ({
+  title: "Gas Station",
+  incident: "Vehicle into fuel pumps",
+  caller: { name: "Omar Nasser", age: 41, persona: "Omar, 41, shaking, smells fuel, the clerk ran off.", opening: "A car just hit the pumps!", voice: "man" },
+  initialPanic: 72,
+  facts: [
+    { label: "Incident", field: "incident", value: "a car drove into the fuel pumps", askCue: "what happened", volunteered: true, critical: true },
+    { label: "Address", field: "address", value: "the Shell on Pine and Third", askCue: "where are you", maxPanic: 80, critical: true },
+    { label: "Fuel", field: "hazard", value: "fuel is pouring on the ground", askCue: "hazards", critical: true },
+    { label: "Driver", field: "patient", value: "the driver isn't moving", askCue: "injuries", critical: true },
+    { label: "Clerk", field: "detail", value: "the clerk ran off", askCue: "anyone else" },
+  ],
+  instructions: [
+    { label: "Back away", cue: "tell him to move back", reaction: "Omar backs off." },
+    { label: "No flames", cue: "tell him to put out any cigarettes", reaction: "Omar drops his cigarette and stamps it out." },
+  ],
+  events: [{ atSec: 500, inject: "A spark flies from the car.", panicDelta: 90 }],
+  closing: "Fire trucks are here!",
+});
+
+test("creator: a good draft becomes a valid, scoreable scenario with safe ids and clamped numbers", () => {
+  const s = buildScenario(draft(), "c0123456789abcdef");
+  assert.equal(s.id, "c0123456789abcdef");
+  assert.deepEqual(s.facts.map((f) => f.id), ["c1", "c2", "c3", "c4", "c5"]);
+  assert.equal(s.caller.voice.provider, "ElevenLabs");
+  assert.equal(s.events[0].atSec, 170); // clamped
+  assert.equal(s.events[0].panicDelta, 20); // clamped
+  assert.ok(s.building >= 0 && s.building <= 63 && s.building === buildingFor(s.id));
+  // The engine can play it: state carries the scenario, and scoring works without a built-in id.
+  const st = newState(s.id, "normal", s);
+  assert.equal(scenarioOf(st), s);
+  assert.equal(applyRules(s, st, analysis({})).newlyRevealed[0], "c1");
+  assert.ok(scoreCall(st).score >= 0);
+  st.revealed = s.facts.map((f) => f.id);
+  st.given = s.instructions.map((i) => i.id);
+  st.panic = 5;
+  for (const f of s.facts) st.firstRevealSec[f.id] = 12;
+  assert.ok(scoreCall(st).score >= 90);
+});
+
+test("creator: repairs a missing 'critical address' / 'says first' flag, rejects drafts it can't repair", () => {
+  const d = draft();
+  d.facts[1].critical = false;
+  d.facts[0].volunteered = false;
+  const s = buildScenario(d, "c0123456789abcdef");
+  assert.ok(s.facts.find((f) => f.field === "address")?.critical);
+  assert.ok(s.facts.some((f) => f.volunteered));
+
+  const noAddr = draft();
+  noAddr.facts = noAddr.facts.filter((f) => f.field !== "address").concat([{ label: "Extra", field: "detail", value: "x", askCue: "y" } as never]);
+  assert.throws(() => buildScenario(noAddr, "c1"), CreatorError);
+  assert.throws(() => buildScenario({ title: "x" }, "c1"), CreatorError);
+});
+
+test("creator: drafts with phone numbers, emails or links are rejected", () => {
+  for (const bad of ["call me on 415-555-0123", "email omar@example.com", "see https://evil.example"]) {
+    const d = draft();
+    d.caller.persona = bad;
+    assert.throws(() => buildScenario(d, "c1"), /phone numbers, emails or links/);
+  }
+});
+
+test("creator: unknown voices fall back, volunteered facts are never panic-gated, an address is never volunteered", () => {
+  const d = draft() as ReturnType<typeof draft> & Record<string, unknown>;
+  (d.caller as { voice: string }).voice = "robot";
+  (d.facts[0] as { maxPanic?: number }).maxPanic = 60;
+  (d.facts[1] as { volunteered?: boolean }).volunteered = true;
+  const s = buildScenario(d, "c1");
+  assert.equal(s.caller.voice.provider, "Google"); // "woman" default
+  assert.equal(s.facts[0].maxPanic, undefined);
+  assert.ok(!s.facts[1].volunteered);
+});
+
+test("trainer-made calls round-trip through the DB row shape and the public view hides the answers", async () => {
+  const { scenarioOfRow, publicScenario } = await import("../src/lib/scenarios");
+  const s = buildScenario(draft(), "c0123456789abcdef");
+  const st = newState(s.id, "normal", s);
+  const viaState = scenarioOfRow({ scenario_id: s.id, state: JSON.parse(JSON.stringify(st)) });
+  assert.equal(viaState.facts[1].value, "the Shell on Pine and Third");
+  const viaList = scenarioOfRow({ scenario_id: s.id, custom: s });
+  assert.equal(viaList.title, "Gas Station");
+  assert.throws(() => scenarioOfRow({ scenario_id: "c-missing" }));
+  assert.ok(!JSON.stringify(publicScenario(s)).includes("Shell"));
+});
+
+// ---------------------------------------------------------------------------
+// Client bundle hygiene: scenarios.ts holds every caller's answers
+// ---------------------------------------------------------------------------
+test("the demo snapshot matches Frank's real scenario", async () => {
+  const { FRANK_PUBLIC, FRANK_VALUES } = await import("../src/lib/demo");
+  const { publicScenario } = await import("../src/lib/scenarios");
+  const frank = getScenario("frank");
+  assert.deepEqual(FRANK_PUBLIC, publicScenario(frank));
+  for (const [id, value] of Object.entries(FRANK_VALUES)) {
+    assert.equal(frank.facts.find((f) => f.id === id)?.value, value, id);
+  }
+});
+
+test("browser-side code never imports scenarios.ts as a value (that would ship every answer to the browser)", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const files: string[] = [];
+  const walk = (d: string) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(ts|tsx)$/.test(e.name)) files.push(p);
+    }
+  };
+  walk("src");
+  // Anything a "use client" file pulls in, plus the shared client-safe libs.
+  const clientSafe = new Set(["src/lib/demo.ts", "src/lib/badges.ts", "src/lib/picks.ts", "src/lib/player-client.ts", "src/lib/call-view.ts", "src/lib/stats.ts", "src/lib/replay.ts", "src/lib/rank.ts"].map((f) => path.normalize(f)));
+  for (const f of files) {
+    const src = fs.readFileSync(f, "utf8");
+    if (!src.trimStart().startsWith('"use client"') && !clientSafe.has(path.normalize(f))) continue;
+    const bad = [...src.matchAll(/^import\s+(?!type\b)[^;]*?from\s+["'](?:@\/lib\/|\.\/|\.\.\/lib\/)(scenarios|engine|creator|call-badges|db)["']/gm)];
+    assert.equal(bad.length, 0, `${f} imports a server-only module: ${bad[0]?.[0]}`);
+  }
+});

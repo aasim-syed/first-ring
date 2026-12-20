@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { BrowserCall } from "@/components/browser-call";
+import { ProgressCard } from "@/components/progress-card";
 import { dailyLeaderboard, type DailyEntry } from "@/lib/db";
 import { dailyKey, dailyScenarioId } from "@/lib/daily";
 import { getScenario } from "@/lib/scenarios";
@@ -42,6 +43,9 @@ async function Content() {
         Same caller for everyone, hard difficulty, three attempts. Today: <span className="text-foreground">{s.caller.name}, {s.incident.toLowerCase()}</span>.
         Resets at midnight UTC.
       </p>
+      <div className="mb-6">
+        <ProgressCard />
+      </div>
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <BrowserCall daily />
         <aside>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { publicCalls, type PublicCall } from "@/lib/db";
-import { getScenario } from "@/lib/scenarios";
+import { scenarioOfRow } from "@/lib/scenarios";
 
 export const metadata = { title: "Best calls · First Ring" };
 
@@ -22,7 +22,7 @@ async function List() {
   ) : (
     <ol className="flex flex-col gap-2">
       {calls.map((c, i) => {
-        const s = getScenario(c.scenario_id);
+        const s = scenarioOfRow(c);
         return (
           <li key={c.id}>
             <Link href={`/call/${c.id}`} className="flex items-center gap-4 rounded-lg border bg-card/80 px-4 py-3 transition-colors hover:bg-muted">

@@ -97,6 +97,14 @@ Set `AUTO_LANGUAGE=1` (ConversationRelay only). Deepgram `multi` speech-to-text 
 
 - **Daily challenge** (`/daily`): everyone gets the same caller at hard difficulty each UTC day, three attempts, nickname leaderboard of best scores. Run `pnpm db:migrate` once.
 
+### Trainer tools, keypad callers, streaks
+
+- **Scenario creator** (`/create`): a trainer describes a caller in plain English and the app drafts the whole scenario (facts, panic gates, timed events, scoring). `src/lib/creator.ts` validates every draft (ids, ranges, required address, no contact details), so the model can't break the engine. Trainees open a share link (`/practice?c=<id>`) and never see the answers.
+- **Keypad caller** (Noor, opt-in): a caller who can't speak answers with DTMF tones (`sendDigits` over ConversationRelay, `<Play digits>` in gather mode): 1 yes, 2 no, 3 can't answer, or her house number. The engine picks the keys deterministically, one answer per turn, and the board shows captions. Opt-in scenarios are never used for inbound calls, shifts or the daily.
+- **Streaks and badges**: an anonymous per-browser id (no phone number) tracks a UTC-day streak and 12 badges, shown on the debrief and on `/practice`.
+
+After pulling these features run `pnpm db:migrate` (adds `calls.player_id` and the `custom_scenarios` table) **before** deploying.
+
 ### Local dev with ConversationRelay
 Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (port 8081), expose it and the app with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8081`), and set `RELAY_WS_URL` + `PUBLIC_BASE_URL`.
 

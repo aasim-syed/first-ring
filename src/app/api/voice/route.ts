@@ -2,7 +2,7 @@
 import { createCall, getCall, attachSid } from "@/lib/db";
 import { newState } from "@/lib/engine";
 import { env } from "@/lib/env";
-import { getScenario, randomScenarioId } from "@/lib/scenarios";
+import { randomScenarioId, scenarioOfRow } from "@/lib/scenarios";
 import { languageTwiml } from "@/lib/languages";
 import { readTwilioForm, signCallId, twiml, xmlEscape } from "@/lib/twilio";
 
@@ -37,8 +37,8 @@ export async function POST(req: Request) {
   }
 
   const row = (await getCall(callId))!;
-  const s = getScenario(row.scenario_id);
-  const intro = `<Say voice="Polly.Joanna-Neural">${INTRO}</Say><Pause length="1"/>`;
+  const s = scenarioOfRow(row);
+  const intro = `<Say voice="Polly.Joanna-Neural">${xmlEscape(s.intro ?? INTRO)}</Say><Pause length="1"/>`;
 
   if (env.voiceMode === "gather") {
     const action = xmlEscape(`${env.baseUrl}/api/gather?callId=${callId}`);

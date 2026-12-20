@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrowserCall } from "@/components/browser-call";
+import { ProgressCard } from "@/components/progress-card";
 
 export const metadata = { title: "Take a call · First Ring" };
 
@@ -16,6 +17,9 @@ export default function PracticePage() {
           When you answer, start with <span className="math text-foreground">“911, what&apos;s the address of your emergency?”</span>{" "}
           Find the location, work out what&apos;s happening, ask about hazards, and talk the caller through what to do.
         </p>
+        <div className="mb-5">
+          <ProgressCard />
+        </div>
         <BrowserCall />
       </div>
     </main>

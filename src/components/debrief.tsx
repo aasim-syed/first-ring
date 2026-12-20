@@ -2,12 +2,13 @@
 
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { useEffect } from "react";
-import { Award, Link2, Lightbulb, Trophy } from "lucide-react";
+import { Award, Flame, Link2, Lightbulb, Medal, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Debrief as D } from "@/lib/db";
+import { BADGES } from "@/lib/badges";
 
 function Ring({ score }: { score: number }) {
   const v = useMotionValue(0);
@@ -92,6 +93,20 @@ export function Debrief({ debrief, callerName, shareId }: { debrief: D; callerNa
               <Lightbulb className="mt-0.5 size-4 shrink-0 text-m-yellow" />
               <span>{debrief.tip}</span>
             </div>
+            {(debrief.badges?.length || debrief.streak) ? (
+              <div className="flex flex-wrap items-center gap-1.5" aria-label="Earned on this call">
+                {debrief.streak ? (
+                  <span className="flex items-center gap-1 rounded-full border border-m-gold/50 bg-m-gold/10 px-2.5 py-1 text-xs">
+                    <Flame className="size-3 text-m-gold" /> {debrief.streak}-day streak
+                  </span>
+                ) : null}
+                {BADGES.filter((b) => debrief.badges?.includes(b.id)).map((b) => (
+                  <span key={b.id} title={b.hint} className="flex items-center gap-1 rounded-full border border-m-yellow/50 bg-m-yellow/10 px-2.5 py-1 text-xs">
+                    <Medal className="size-3 text-m-yellow" /> {b.label}
+                  </span>
+                ))}
+              </div>
+            ) : null}
           </div>
         </CardContent>
       </Card>
