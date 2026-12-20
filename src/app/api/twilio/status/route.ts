@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       phone: shift.phone,
       direction: "outbound",
       shiftId: shift.id,
-      state: newState(scenarioId),
+      state: newState(scenarioId, row.state?.difficulty), // later calls in a shift keep its difficulty
     });
     await placeCall(shift.phone, nextId).catch((e) => console.error("next call failed", e));
   });

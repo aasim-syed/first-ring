@@ -21,6 +21,8 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/calls/[id]">) {
     elapsed: row.status === "ended" ? (st.panicSeries.at(-1)?.t ?? 0) : elapsedSec(st),
     panic: st.panic,
     panicSeries: st.panicSeries,
+    tones: st.toneLog,
+    difficulty: st.difficulty ?? "normal",
     // Only reveal fact VALUES the caller has actually said.
     revealed: s.facts.filter((f) => st.revealed.includes(f.id)).map((f) => ({ id: f.id, value: f.value, at: st.firstRevealSec[f.id] })),
     given: st.given,

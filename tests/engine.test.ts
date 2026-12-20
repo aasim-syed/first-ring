@@ -201,3 +201,113 @@ test("call-id signatures verify only for the right call and secret", () => {
   assert.ok(!verifyCallId("call-1", ""));
   assert.ok(!verifyCallId("call-1", sig.slice(0, -1) + (sig.endsWith("0") ? "1" : "0")));
 });
+
+// ---------------------------------------------------------------------------
+// Scenarios, difficulty, pickers, replay
+// ---------------------------------------------------------------------------
+import { DIFFICULTY } from "../src/lib/engine";
+import { DIFFICULTY_PICKS, PICKS } from "../src/lib/picks";
+import { buildReplay, toneMarkers } from "../src/lib/replay";
+import type { CallView } from "../src/lib/call-view";
+
+test("scenarios: unique ids, unique building slots on the 8x8 board, valid voices", () => {
+  const ids = SCENARIOS.map((s) => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  const b = SCENARIOS.map((s) => s.building);
+  assert.equal(new Set(b).size, b.length, "two scenarios share a building");
+  for (const s of SCENARIOS) {
+    assert.ok(s.building >= 0 && s.building <= 63, `${s.id}: building ${s.building}`);
+    assert.ok(["ElevenLabs", "Google", "Amazon"].includes(s.caller.voice.provider));
+    assert.ok(s.instructions.length >= 3 && s.events.length >= 1 && s.closing.length > 0, s.id);
+  }
+});
+
+test("the client-safe picker list matches the scenarios exactly", () => {
+  assert.deepEqual(PICKS.map((p) => p.id).sort(), SCENARIOS.map((s) => s.id).sort());
+  assert.deepEqual(DIFFICULTY_PICKS.map((d) => d.id), ["easy", "normal", "hard"]);
+});
+
+test("difficulty: easy starts calmer, hard starts more panicked, normal is unchanged", () => {
+  const base = getScenario("frank").initialPanic;
+  assert.equal(newState("frank").panic, base);
+  assert.equal(newState("frank", "easy").panic, base + DIFFICULTY.easy.startPanic);
+  assert.equal(newState("frank", "hard").panic, Math.min(100, base + DIFFICULTY.hard.startPanic));
+  assert.equal(newState("frank", "hard").panicSeries[0].panic, newState("frank", "hard").panic);
+});
+
+test("difficulty: the same calm turn helps more on easy than on hard", () => {
+  const s = getScenario("jess");
+  const after = (d: "easy" | "normal" | "hard") => {
+    const st = newState("jess", d);
+    st.panic = 60; // same starting point, so only the rules differ
+    applyRules(s, st, analysis({ tone: "calm" }));
+    return st.panic;
+  };
+  assert.ok(after("easy") < after("normal"));
+  assert.ok(after("normal") < after("hard"));
+});
+
+test("difficulty: a rushed turn hurts more on hard, and hard drifts upward every turn", () => {
+  const s = getScenario("jess");
+  const rushed = (d: "easy" | "normal" | "hard") => {
+    const st = newState("jess", d);
+    st.panic = 50;
+    applyRules(s, st, analysis({ tone: "rushed" }));
+    return st.panic;
+  };
+  assert.ok(rushed("easy") < rushed("normal"));
+  assert.ok(rushed("normal") < rushed("hard"));
+  const st = newState("jess", "hard");
+  st.panic = 50;
+  applyRules(s, st, analysis({ tone: "neutral" }));
+  assert.ok(st.panic > 50 - 2, "neutral on hard should not calm the caller");
+});
+
+test("difficulty: hard makes a panicked caller block information sooner", () => {
+  const s = getScenario("jess"); // j_address needs panic <= 85
+  const ask = (d: "easy" | "normal" | "hard") => {
+    const st = newState("jess", d);
+    st.panic = 88;
+    return applyRules(s, st, analysis({ tone: "neutral", asked: ["j_address"] })).blocked.length;
+  };
+  assert.equal(ask("easy"), 0);
+  assert.equal(ask("hard"), 1);
+});
+
+test("old saved calls without a difficulty behave as normal", () => {
+  const st = newState("frank");
+  delete st.difficulty;
+  const before = st.panic;
+  applyRules(getScenario("frank"), st, analysis({ tone: "calm" }));
+  assert.ok(st.panic < before);
+});
+
+const view = (over: Partial<CallView>): Pick<CallView, "turns" | "panicSeries" | "tones"> => ({
+  turns: [], panicSeries: [{ t: 0, panic: 80 }], tones: [], ...over,
+});
+
+test("replay groups transcript into exchanges aligned with panic and tone", () => {
+  const v = view({
+    turns: [
+      { id: 1, speaker: "dispatcher", text: "911?", panic: 80, latency: null },
+      { id: 2, speaker: "caller", text: "help!", panic: 82, latency: 500 },
+      { id: 3, speaker: "dispatcher", text: "address and name and what happened", panic: 82, latency: null },
+      { id: 4, speaker: "caller", text: "I can't...", panic: 90, latency: 600 },
+    ],
+    panicSeries: [{ t: 0, panic: 80 }, { t: 4, panic: 82 }, { t: 12, panic: 90 }],
+    tones: ["calm", "rushed"],
+  });
+  const ex = buildReplay(v);
+  assert.equal(ex.length, 2);
+  assert.deepEqual([ex[0].dispatcher, ex[0].caller, ex[0].t, ex[0].tone], ["911?", "help!", 4, "calm"]);
+  assert.deepEqual([ex[1].t, ex[1].panic, ex[1].tone], [12, 90, "rushed"]);
+  assert.deepEqual(toneMarkers(v), [{ t: 12, panic: 90, tone: "rushed", index: 1 }]);
+});
+
+test("replay copes with empty or caller-first transcripts", () => {
+  assert.deepEqual(buildReplay(view({})), []);
+  const ex = buildReplay(view({ turns: [{ id: 1, speaker: "caller", text: "hello?", panic: 70, latency: null }] }));
+  assert.equal(ex.length, 1);
+  assert.equal(ex[0].dispatcher, null);
+  assert.deepEqual(toneMarkers(view({})), []);
+});

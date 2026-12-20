@@ -3,11 +3,14 @@
 import twilio from "twilio";
 import { z } from "zod";
 import { browserCallsLastMinute, createCall } from "@/lib/db";
-import { newState } from "@/lib/engine";
+import { DIFFICULTIES, newState } from "@/lib/engine";
 import { env } from "@/lib/env";
 import { SCENARIOS, randomScenarioId } from "@/lib/scenarios";
 
-const Body = z.object({ scenario: z.enum(SCENARIOS.map((s) => s.id) as [string, ...string[]]).optional() });
+const Body = z.object({
+  scenario: z.enum(SCENARIOS.map((s) => s.id) as [string, ...string[]]).optional(),
+  difficulty: z.enum(DIFFICULTIES).optional(),
+});
 
 export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
@@ -20,7 +23,7 @@ export async function POST(req: Request) {
 
   const scenarioId = parsed.data.scenario ?? randomScenarioId();
   const callId = crypto.randomUUID();
-  await createCall({ id: callId, scenarioId, phone: null, direction: "browser", state: newState(scenarioId) });
+  await createCall({ id: callId, scenarioId, phone: null, direction: "browser", state: newState(scenarioId, parsed.data.difficulty) });
 
   const { AccessToken } = twilio.jwt;
   const token = new AccessToken(env.twilioSid, env.twilioApiKey, env.twilioApiSecret, {

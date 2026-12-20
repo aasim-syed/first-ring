@@ -2,7 +2,7 @@
 
 **AI callers that train the people who answer 911.**
 
-Start a shift and your real phone rings. On the line is an AI caller in crisis: a husband whose wife stopped breathing, a confused 81-year-old in a kitchen fire, a shaken driver at a highway crash. Their **panic reacts to *how* you speak**. Stay calm and they focus; rush them and they fall apart. A live 3D dispatch board fills in as you work the call, and an AI supervisor texts you a debrief when you hang up.
+Start a shift and your real phone rings. On the line is an AI caller in crisis: a husband whose wife stopped breathing, a confused 81-year-old in a kitchen fire, a shaken driver at a highway crash, a 9-year-old whispering from a closet during a break-in, a woman who can only pretend to order a pizza, a man whose mother-in-law may be having a stroke. Pick **Easy, Normal or Hard** to change how fast they panic and calm down. Their **panic reacts to *how* you speak**. Stay calm and they focus; rush them and they fall apart. A live 3D dispatch board fills in as you work the call, and an AI supervisor texts you a debrief when you hang up.
 
 [![CI](https://github.com/aasim-syed/first-ring/actions/workflows/ci.yml/badge.svg)](https://github.com/aasim-syed/first-ring/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Twilio ConversationRelay](https://img.shields.io/badge/Twilio-ConversationRelay-F22F46)
 
@@ -92,7 +92,7 @@ Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (p
 ## Reliability
 - **Latency is visible:** the dispatch board shows the live median and p95 time to the caller's first words, measured per turn.
 - **No dead air:** if the model is down or rate-limited the caller says *"Sorry... the line is breaking up... can you say that again?"* and the call continues. Groq also falls back across models automatically.
-- **Tested:** `pnpm test` runs 17 tests on the scoring, turn rules, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
+- **Tested:** `pnpm test` runs 26 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
 
 ## Safety
 - Every call opens with a spoken training-simulation disclaimer.

@@ -10,19 +10,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { LiveCall } from "@/app/call/[id]/live-call";
 import { cn } from "cn";
+import { DIFFICULTY_PICKS, PICKS } from "@/lib/picks";
 
 type Phase = "idle" | "connecting" | "live" | "ended";
 
-const PICKS = [
-  { id: undefined, label: "Surprise me" },
-  { id: "frank", label: "Frank · cardiac arrest" },
-  { id: "harold", label: "Harold · kitchen fire" },
-  { id: "jess", label: "Jess · highway crash" },
-] as const;
+const PICK_OPTIONS = [{ id: undefined, label: "Surprise me" }, ...PICKS] as { id: string | undefined; label: string }[];
 
 export function BrowserCall() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [pick, setPick] = useState<string | undefined>(undefined);
+  const [difficulty, setDifficulty] = useState<string>("normal");
   const [callId, setCallId] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -45,7 +42,7 @@ export function BrowserCall() {
       const res = await fetch("/api/browser-call", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scenario: pick }),
+        body: JSON.stringify({ scenario: pick, difficulty }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Couldn't start the call");
@@ -89,7 +86,7 @@ export function BrowserCall() {
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-2">
-          {PICKS.map((p) => (
+          {PICK_OPTIONS.map((p) => (
             <button
               key={p.label}
               onClick={() => setPick(p.id)}
@@ -99,6 +96,21 @@ export function BrowserCall() {
               )}
             >
               {p.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Difficulty">
+          <span className="text-sm text-muted-foreground">Difficulty</span>
+          {DIFFICULTY_PICKS.map((d) => (
+            <button
+              key={d.id}
+              onClick={() => setDifficulty(d.id)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-sm transition-colors",
+                difficulty === d.id ? "border-m-yellow bg-m-yellow/15 text-foreground" : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {d.label}
             </button>
           ))}
         </div>

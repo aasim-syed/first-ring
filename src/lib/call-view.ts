@@ -10,6 +10,9 @@ export type CallView = {
   elapsed: number;
   panic: number;
   panicSeries: { t: number; panic: number }[];
+  /** Tone of each dispatcher turn; tones[i] belongs to panicSeries[i + 1]. */
+  tones?: ("calm" | "neutral" | "rushed" | "harsh" | "empathetic")[];
+  difficulty?: "easy" | "normal" | "hard";
   revealed: { id: string; value: string; at: number }[];
   given: string[];
   turns: { id: number; speaker: "dispatcher" | "caller" | "system"; text: string; panic: number | null; latency: number | null }[];

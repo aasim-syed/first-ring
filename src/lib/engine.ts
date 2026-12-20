@@ -8,10 +8,22 @@ import { rankFor } from "./rank";
 // Vercel Hobby caps functions at 300s; wrap up before that (or before MAX_CALL_SECONDS).
 export const MAX_CALL_SEC = Math.min(255, Number(process.env.MAX_CALL_SECONDS || 290) - 25);
 
+export type Difficulty = "easy" | "normal" | "hard";
+export const DIFFICULTIES: Difficulty[] = ["easy", "normal", "hard"];
+
+/** How a difficulty bends the deterministic rules. "normal" changes nothing. */
+export const DIFFICULTY: Record<Difficulty, { startPanic: number; calm: number; rise: number; gate: number; drift: number; label: string }> = {
+  easy: { startPanic: -15, calm: 1.4, rise: 0.7, gate: 10, drift: 0, label: "Easy: forgiving caller" },
+  normal: { startPanic: 0, calm: 1, rise: 1, gate: 0, drift: 0, label: "Normal" },
+  hard: { startPanic: 10, calm: 0.75, rise: 1.3, gate: -10, drift: 2, label: "Hard: panics fast, calms slowly" },
+};
+
 export type Tone = "calm" | "neutral" | "rushed" | "harsh" | "empathetic";
 
 export type CallState = {
   scenarioId: string;
+  /** Absent on calls created before difficulty existed; treat as "normal". */
+  difficulty?: Difficulty;
   startedAt: number; // ms epoch; set on first dispatcher utterance
   panic: number;
   revealed: string[]; // fact ids
@@ -26,18 +38,23 @@ export type CallState = {
   guardTriggered: boolean;
 };
 
-export function newState(scenarioId: string): CallState {
+const clampPanic = (p: number) => Math.max(0, Math.min(100, Math.round(p)));
+const diffOf = (state: CallState) => DIFFICULTY[state.difficulty ?? "normal"];
+
+export function newState(scenarioId: string, difficulty: Difficulty = "normal"): CallState {
   const s = getScenario(scenarioId);
+  const start = clampPanic(s.initialPanic + DIFFICULTY[difficulty].startPanic);
   return {
     scenarioId,
+    difficulty,
     startedAt: 0,
-    panic: s.initialPanic,
+    panic: start,
     revealed: [],
     firstRevealSec: {},
     given: [],
     firedEvents: [],
     history: [],
-    panicSeries: [{ t: 0, panic: s.initialPanic }],
+    panicSeries: [{ t: 0, panic: start }],
     toneLog: [],
     turnCount: 0,
     wrapUp: false,
@@ -146,22 +163,26 @@ export function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan
     for (const f of s.facts.filter((f) => f.volunteered)) reveal(f.id);
   }
 
-  let delta = TONE_DELTA[a.tone] + (a.repeated ? 5 : 0);
+  const d = diffOf(state);
+  // Difficulty scales how fast panic falls (calm) and rises (rushed/harsh).
+  const scale = (x: number) => (x < 0 ? x * d.calm : x * d.rise);
+  let delta = scale(TONE_DELTA[a.tone] + (a.repeated ? 5 : 0));
 
   for (const id of a.gave) {
     if (!state.given.includes(id)) {
       state.given.push(id);
       plan.newlyGiven.push(id);
-      delta -= 8; // having a job to do calms people down
+      delta += scale(-8); // having a job to do calms people down
     }
   }
 
   // A calm, clear question lowers panic BEFORE the caller tries to answer it.
-  const panicNow = Math.max(0, Math.min(100, state.panic + Math.min(0, delta)));
+  const panicNow = clampPanic(state.panic + Math.min(0, delta));
   for (const id of a.asked) {
     const f = s.facts.find((f) => f.id === id)!;
     if (state.revealed.includes(id)) continue;
-    if (panicNow > (f.maxPanic ?? 100)) plan.blocked.push(id);
+    const gate = f.maxPanic === undefined ? 100 : Math.min(100, f.maxPanic + d.gate);
+    if (panicNow > gate) plan.blocked.push(id);
     else reveal(id);
   }
 
@@ -169,11 +190,12 @@ export function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan
     if (!state.firedEvents.includes(e.id) && t >= e.atSec) {
       state.firedEvents.push(e.id);
       plan.events.push(e.inject);
-      delta += e.panicDelta;
+      delta += scale(e.panicDelta);
     }
   }
 
-  state.panic = Math.max(0, Math.min(100, state.panic + delta));
+  delta += d.drift; // hard mode: the clock is always working against you
+  state.panic = clampPanic(state.panic + delta);
   state.toneLog.push(a.tone);
   state.panicSeries.push({ t, panic: state.panic });
 
@@ -216,6 +238,8 @@ function buildMessages(s: Scenario, state: CallState, plan: TurnPlan): ChatMessa
     "- NEVER claim something is absent or fine unless it is listed below. Do not say 'no fuel smell', 'nobody is hurt', 'no fire', 'everything is okay' or similar. You have not checked, so say you haven't looked or you're not sure. Do not summarize or 'confirm' facts the dispatcher has not asked about.",
     `- Current emotional state (panic ${state.panic}/100): ${panicStyle(state.panic)}`,
   ];
+  if (state.difficulty === "hard") lines.push("- You are hard to calm: you cooperate only when the dispatcher is steady, and you sometimes talk over or second-guess them.");
+  if (state.difficulty === "easy") lines.push("- You are cooperative and trust the dispatcher; answer clearly as soon as you are asked.");
 
   if (state.turnCount === 0) lines.push("", `This is your FIRST line. Start with something like: "${s.caller.opening}"`);
   if (known.length) lines.push("", "Things you've already told the dispatcher (you can repeat them if asked):", ...known.map((f) => `- ${f.label}: ${f.value}`));

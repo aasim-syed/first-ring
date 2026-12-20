@@ -1,18 +1,21 @@
 // Starts a shift: the trainee's phone will ring with 3 emergencies in a row.
 import { z } from "zod";
 import { createCall, createShift, shiftsToday } from "@/lib/db";
-import { newState } from "@/lib/engine";
+import { DIFFICULTIES, newState } from "@/lib/engine";
 import { shuffledScenarioIds } from "@/lib/scenarios";
 import { placeCall } from "@/lib/twilio";
 
-const Body = z.object({ phone: z.string().regex(/^\+[1-9]\d{7,14}$/, "Use international format, e.g. +14155550123") });
+const Body = z.object({
+  phone: z.string().regex(/^\+[1-9]\d{7,14}$/, "Use international format, e.g. +14155550123"),
+  difficulty: z.enum(DIFFICULTIES).optional(),
+});
 
 export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Invalid phone" }, { status: 400 });
   }
-  const { phone } = parsed.data;
+  const { phone, difficulty } = parsed.data;
 
   if ((await shiftsToday(phone)) >= 3) {
     return Response.json({ error: "Shift limit reached for today (3). Come back tomorrow, dispatcher." }, { status: 429 });
@@ -30,7 +33,7 @@ export async function POST(req: Request) {
     phone,
     direction: "outbound",
     shiftId,
-    state: newState(scenarioIds[0]),
+    state: newState(scenarioIds[0], difficulty),
   });
 
   try {
