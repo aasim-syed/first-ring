@@ -69,6 +69,19 @@ export const env = {
   get autoLanguage() {
     return process.env.AUTO_LANGUAGE === "1";
   },
+  /** Ambience clips via ConversationRelay `play` (experimental). */
+  get ambience() {
+    return process.env.AMBIENCE === "1";
+  },
+  /** Caller cuts in on long dispatcher turns; needs partial transcripts (experimental). */
+  get talkOver() {
+    return process.env.TALK_OVER === "1";
+  },
+  /** Seconds of dispatcher silence before the caller says "are you there?". 0 disables. */
+  get silenceSec() {
+    const n = Number(process.env.SILENCE_SEC ?? 9);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  },
   get sendSms() {
     return process.env.SEND_SMS !== "0";
   },

@@ -2,7 +2,7 @@
 
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { useEffect } from "react";
-import { Award, Link2, Lightbulb } from "lucide-react";
+import { Award, Link2, Lightbulb, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +40,11 @@ export function Debrief({ debrief, callerName, shareId }: { debrief: D; callerNa
       toast.error(`Couldn't copy automatically. The link is ${url}`);
     }
   }
+  async function publish() {
+    const res = await fetch(`/api/calls/${shareId}/publish`, { method: "POST" });
+    if (res.ok) toast.success("Added to Best calls. Anyone can now view this call's transcript.");
+    else toast.error("Only finished browser calls can be added to Best calls.");
+  }
   return (
     <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", damping: 20 }}>
       <Card className="border-m-blue/30 bg-card/90">
@@ -49,6 +54,11 @@ export function Debrief({ debrief, callerName, shareId }: { debrief: D; callerNa
             {shareId && (
               <Button size="sm" variant="outline" className="ml-auto normal-case tracking-normal" onClick={copyLink}>
                 <Link2 /> Copy share link
+              </Button>
+            )}
+            {shareId && (
+              <Button size="sm" variant="outline" className="normal-case tracking-normal" onClick={publish}>
+                <Trophy /> Add to Best calls
               </Button>
             )}
           </CardTitle>
