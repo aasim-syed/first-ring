@@ -6,7 +6,7 @@
 // Docs: https://www.twilio.com/docs/voice/conversationrelay/websocket-messages
 
 import { addTurn, attachSid, getCall, saveState } from "./db";
-import { applyInterrupt, runTurn, type CallState } from "./engine";
+import { applyInterrupt, FALLBACK_LINE, runTurn, type CallState } from "./engine";
 import { finalizeCall } from "./finalize";
 import { verifyCallId } from "./twilio";
 
@@ -33,7 +33,13 @@ export function handleRelaySocket(ws: Socket) {
       return;
     }
     // Serialise turns so state is never mutated concurrently.
-    busy = busy.then(() => onMessage(msg)).catch((err) => console.error("relay error", err));
+    busy = busy.then(() => onMessage(msg)).catch((err) => {
+      console.error("relay error", err);
+      // A DB/network hiccup mid-call: stay in character instead of dead air.
+      if (callId && !ending && msg.type === "prompt") {
+        send({ type: "text", token: FALLBACK_LINE, last: true });
+      }
+    });
   });
 
   ws.on("close", () => {

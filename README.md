@@ -4,8 +4,17 @@
 
 Start a shift and your real phone rings. On the line is an AI caller in crisis: a husband whose wife stopped breathing, a confused 81-year-old in a kitchen fire, a shaken driver at a highway crash. Their **panic reacts to *how* you speak**. Stay calm and they focus; rush them and they fall apart. A live 3D dispatch board fills in as you work the call, and an AI supervisor texts you a debrief when you hang up.
 
+[![CI](https://github.com/aasim-syed/first-ring/actions/workflows/ci.yml/badge.svg)](https://github.com/aasim-syed/first-ring/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Twilio ConversationRelay](https://img.shields.io/badge/Twilio-ConversationRelay-F22F46)
+
 > Twilio Voice AI Hackathon · Track 2: Voice-First NPC
 > ⚠️ Training simulation only. Not connected to any emergency service.
+
+## Try it in 30 seconds
+- 📞 **Call +1 (656) 259-8412** and answer as the 911 dispatcher, or
+- 🌐 **Take the call in your browser** (no phone, any country): <https://first-ring-theta.vercel.app/practice>
+- Open with: *"911, what's the address of your emergency?"* Calm, one-at-a-time questions lower the caller's panic; rushing raises it.
+
+**Built during the hackathon period.** The first commit is Dec 13, 2026 (after the Dec 1 start). The project starts from the stock Create Next App template; everything else (engine, scenarios, Twilio voice stack, dispatch board, debrief) was written for this submission. Third-party code is limited to the libraries in `package.json`.
 
 ## See it in action
 
@@ -80,9 +89,14 @@ Then in the Twilio console → Phone Numbers → your number → **A call comes 
 ### Local dev with ConversationRelay
 Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (port 8081), expose it and the app with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8081`), and set `RELAY_WS_URL` + `PUBLIC_BASE_URL`.
 
+## Reliability
+- **Latency is visible:** the dispatch board shows the live median and p95 time to the caller's first words, measured per turn.
+- **No dead air:** if the model is down or rate-limited the caller says *"Sorry... the line is breaking up... can you say that again?"* and the call continues. Groq also falls back across models automatically.
+- **Tested:** `pnpm test` runs 17 tests on the scoring, turn rules, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
+
 ## Safety
 - Every call opens with a spoken training-simulation disclaimer.
-- If a caller indicates a **real** emergency, the character drops immediately and tells them to hang up and dial their local emergency number.
+- If a caller indicates a **real** emergency, the character drops immediately and tells them to hang up and dial their local emergency number. A hard-coded phrase check runs *before* any model call, so this works even when the LLM is down.
 - Rate limits: 3 shifts per phone per day, about 4.5-minute call cap.
 
 ## License

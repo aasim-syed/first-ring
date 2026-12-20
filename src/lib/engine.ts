@@ -53,7 +53,7 @@ export function elapsedSec(state: CallState): number {
 // 1) Analyse the dispatcher's words (fast model, JSON).
 // ---------------------------------------------------------------------------
 
-type Analysis = {
+export type Analysis = {
   asked: string[];
   gave: string[];
   tone: Tone;
@@ -61,8 +61,26 @@ type Analysis = {
   real_emergency: boolean;
 };
 
-const REAL_EMERGENCY_RE =
-  /\b(this is (a )?real|real emergency|actually (need|having)|not (a )?(game|simulation|test)|i'?m (really|actually) (hurt|dying|in danger))\b/i;
+const REAL_EMERGENCY_RE = new RegExp(
+  [
+    "this is (a )?real",
+    "real emergency",
+    "actually (need|having|hurt|in danger)",
+    "not (a )?(game|simulation|test|drill|training)",
+    "i'?m (really|actually) (hurt|dying|in danger|bleeding)",
+    "i'?m (having|about to have) (a )?(heart attack|stroke|seizure|panic attack)",
+    "(i|we) (really )?need (an )?(ambulance|paramedics|the police|a fire truck)",
+    "(someone|somebody|he|she|they) (is|are) (breaking in|trying to kill|attacking)",
+    "(kill|hurt) myself",
+    "suicid",
+  ].map((p) => `(?:${p})`).join("|"),
+  "i",
+);
+
+/** Hard safety net, runs BEFORE any LLM so a real emergency is never missed. */
+export function isRealEmergency(utterance: string): boolean {
+  return REAL_EMERGENCY_RE.test(utterance);
+}
 
 async function analyse(s: Scenario, state: CallState, utterance: string): Promise<Analysis> {
   const facts = s.facts.map((f) => `- ${f.id}: ${f.askCue}`).join("\n");
@@ -96,11 +114,11 @@ real_emergency: true ONLY if the speaker says they're having a REAL emergency ou
         ? (a.tone as Tone)
         : "neutral",
       repeated: !!a.repeated,
-      real_emergency: !!a.real_emergency || REAL_EMERGENCY_RE.test(utterance),
+      real_emergency: !!a.real_emergency || isRealEmergency(utterance),
     };
   } catch (err) {
     console.error("analyse failed", err);
-    return { asked: [], gave: [], tone: "neutral", repeated: false, real_emergency: REAL_EMERGENCY_RE.test(utterance) };
+    return { asked: [], gave: [], tone: "neutral", repeated: false, real_emergency: isRealEmergency(utterance) };
   }
 }
 
@@ -110,7 +128,7 @@ const TONE_DELTA: Record<Tone, number> = { calm: -7, empathetic: -10, neutral: -
 // 2) Apply rules: reveal facts, update panic, fire timed events.
 // ---------------------------------------------------------------------------
 
-type TurnPlan = {
+export type TurnPlan = {
   newlyRevealed: string[];
   blocked: string[];
   newlyGiven: string[];
@@ -118,7 +136,7 @@ type TurnPlan = {
   guard: boolean;
 };
 
-function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan {
+export function applyRules(s: Scenario, state: CallState, a: Analysis): TurnPlan {
   const t = elapsedSec(state);
   const plan: TurnPlan = { newlyRevealed: [], blocked: [], newlyGiven: [], events: [], guard: a.real_emergency };
   if (plan.guard) return plan;
@@ -218,6 +236,9 @@ export function speakable(t: string): string {
 export const GUARD_LINE =
   "This is a training line, not an emergency service. If you have a real emergency, hang up now and call your local emergency number.";
 
+/** Said (in character) when the caller model fails mid-call, so the line never goes silent. */
+export const FALLBACK_LINE = "Sorry... the line is breaking up... can you say that again?";
+
 export type TurnResult = {
   reply: string;
   plan: TurnPlan;
@@ -238,7 +259,9 @@ export async function runTurn(
   if (!state.startedAt) state.startedAt = t0;
   const s = getScenario(state.scenarioId);
 
-  const a = await analyse(s, state, utterance);
+  const a: Analysis = isRealEmergency(utterance)
+    ? { asked: [], gave: [], tone: "neutral", repeated: false, real_emergency: true }
+    : await analyse(s, state, utterance);
   const plan = applyRules(s, state, a);
   state.history.push({ role: "user", content: utterance });
 
@@ -251,16 +274,24 @@ export async function runTurn(
 
   let first = 0;
   let pending = "";
-  const reply = await streamChat(buildMessages(s, state, plan), (tok) => {
-    if (!first) first = Date.now();
-    // Drop asterisk stage directions as they stream.
-    pending += tok;
-    if (pending.includes("*") && (pending.match(/\*/g)?.length ?? 0) % 2 === 1) return;
-    const out = speakable(pending);
-    pending = "";
-    if (out) onToken?.(out);
-  });
-  const clean = speakable(reply).trim();
+  let reply: string;
+  try {
+    reply = await streamChat(buildMessages(s, state, plan), (tok) => {
+      if (!first) first = Date.now();
+      // Drop asterisk stage directions as they stream.
+      pending += tok;
+      if (pending.includes("*") && (pending.match(/\*/g)?.length ?? 0) % 2 === 1) return;
+      const out = speakable(pending);
+      pending = "";
+      if (out) onToken?.(out);
+    });
+  } catch (err) {
+    // The model is down or rate-limited: stay in character, never go silent.
+    console.error("caller model failed", err);
+    reply = FALLBACK_LINE;
+    onToken?.(reply);
+  }
+  const clean = speakable(reply).trim() || FALLBACK_LINE;
   state.history.push({ role: "assistant", content: clean });
   state.turnCount++;
 

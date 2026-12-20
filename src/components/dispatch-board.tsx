@@ -13,6 +13,7 @@ import { PanicPlot } from "@/components/panic-plot";
 import { Debrief } from "@/components/debrief";
 import type { CallView } from "@/lib/call-view";
 import { cn } from "cn";
+import { latencyStats } from "@/lib/stats";
 
 function mmss(s: number) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -28,6 +29,7 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
   const address = view.revealed.find((r) => s.facts.find((f) => f.id === r.id)?.field === "address");
   const incidentKnown = s.facts.some((f) => f.field === "incident" && revealedIds.has(f.id));
   const live = view.status !== "ended";
+  const lat = latencyStats(view.turns.map((t) => t.latency));
 
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,6 +60,11 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
           <span className="text-sm text-muted-foreground">
             {s.caller.name}, {s.caller.age} · <span className="text-foreground">{incidentKnown ? s.incident : "Unknown incident"}</span>
           </span>
+          {lat && (
+            <span className="font-mono text-xs text-muted-foreground" title={`${lat.count} caller turns`}>
+              latency median {lat.median}ms · p95 {lat.p95}ms
+            </span>
+          )}
           <span className="flex items-center gap-1.5 font-mono text-lg tabular-nums">
             <Timer className="size-4 text-muted-foreground" />
             {mmss(view.elapsed)}
