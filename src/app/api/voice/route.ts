@@ -3,6 +3,7 @@ import { createCall, getCall, attachSid } from "@/lib/db";
 import { newState } from "@/lib/engine";
 import { env } from "@/lib/env";
 import { getScenario, randomScenarioId } from "@/lib/scenarios";
+import { languageTwiml } from "@/lib/languages";
 import { readTwilioForm, signCallId, twiml, xmlEscape } from "@/lib/twilio";
 
 const INTRO =
@@ -52,7 +53,8 @@ export async function POST(req: Request) {
   return twiml(
     intro +
       `<Connect action="${done}">` +
-      `<ConversationRelay url="${xmlEscape(env.relayUrl)}" ttsProvider="${s.caller.voice.provider}" voice="${xmlEscape(s.caller.voice.voice)}" language="en-US" dtmfDetection="true">` +
+      `<ConversationRelay url="${xmlEscape(env.relayUrl)}" ttsProvider="${s.caller.voice.provider}" voice="${xmlEscape(s.caller.voice.voice)}" ${env.autoLanguage ? 'transcriptionLanguage="multi" ttsLanguage="en-US" transcriptionProvider="Deepgram" speechModel="nova-3-general"' : 'language="en-US"'} dtmfDetection="true">` +
+      (env.autoLanguage ? languageTwiml(s.caller.voice, xmlEscape) : "") +
       `<Parameter name="callId" value="${callId}"/>` +
       `<Parameter name="sig" value="${signCallId(callId)}"/>` +
       `</ConversationRelay></Connect>`,

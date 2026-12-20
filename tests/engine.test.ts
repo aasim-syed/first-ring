@@ -311,3 +311,25 @@ test("replay copes with empty or caller-first transcripts", () => {
   assert.equal(ex[0].dispatcher, null);
   assert.deepEqual(toneMarkers(view({})), []);
 });
+
+test("language tags map to supported languages and switch messages carry full settings", async () => {
+  const { langFromTag, switchMessage, LANGUAGES } = await import("../src/lib/languages");
+  assert.equal(langFromTag("es-MX"), "es");
+  assert.equal(langFromTag("hi"), "hi");
+  assert.equal(langFromTag("ja-JP"), null);
+  assert.equal(langFromTag(undefined), null);
+  const m = switchMessage("fr") as Record<string, string>;
+  assert.equal(m.type, "language");
+  assert.equal(m.ttsLanguage, "fr-FR");
+  assert.ok(m.voice && m.transcriptionProvider && m.speechModel);
+  for (const l of Object.values(LANGUAGES)) assert.ok(l.guard && l.fallback);
+});
+
+test("a real emergency in Spanish is answered with the Spanish guard line", async () => {
+  const { runTurn } = await import("../src/lib/engine");
+  const { LANGUAGES } = await import("../src/lib/languages");
+  const st = newState(SCENARIOS[0].id);
+  const r = await runTurn(st, "this is a real emergency, I need an ambulance", undefined, "es");
+  assert.equal(r.reply, LANGUAGES.es.guard);
+  assert.equal(st.lang, "es");
+});

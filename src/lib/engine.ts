@@ -1,6 +1,7 @@
 // The scenario engine: deterministic game state + the LLM calls around it.
 // Engine owns the truth (facts, panic, timing). The LLM owns the acting.
 
+import { DEFAULT_LANG, LANGUAGES, getLang } from "./languages";
 import { jsonChat, streamChat, type ChatMessage } from "./groq";
 import { getScenario, type Scenario } from "./scenarios";
 import { rankFor } from "./rank";
@@ -36,6 +37,8 @@ export type CallState = {
   turnCount: number;
   wrapUp: boolean; // help has arrived, call is ending
   guardTriggered: boolean;
+  /** Language the caller is speaking (auto-detected from the dispatcher). Absent = English. */
+  lang?: string;
 };
 
 const clampPanic = (p: number) => Math.max(0, Math.min(100, Math.round(p)));
@@ -105,6 +108,7 @@ async function analyse(s: Scenario, state: CallState, utterance: string): Promis
   const lastCaller = [...state.history].reverse().find((h) => h.role === "assistant")?.content ?? "";
 
   const sys = `You analyse what a 911 DISPATCHER TRAINEE just said during a simulated emergency call.
+The dispatcher may speak any language: judge by meaning.
 Return JSON: {"asked": string[], "gave": string[], "tone": "calm"|"neutral"|"rushed"|"harsh"|"empathetic", "repeated": boolean, "real_emergency": boolean}
 
 "asked": ids of facts the dispatcher is asking about in THIS utterance. Match by meaning, not keywords:
@@ -233,6 +237,9 @@ function buildMessages(s: Scenario, state: CallState, plan: TurnPlan): ChatMessa
     "HOW YOU SPEAK (this is a live phone call, your words are spoken aloud by text-to-speech):",
     "- 1 or 2 short spoken sentences. Never more than 30 words.",
     "- Natural speech: contractions, 'um', trailing off with '...'. No stage directions, no asterisks, no emojis, no quotes.",
+    ...(state.lang && state.lang !== DEFAULT_LANG
+      ? [`- The dispatcher is speaking ${getLang(state.lang).name}. Reply ONLY in natural spoken ${getLang(state.lang).name}, with the same panic and rules as always.`]
+      : []),
     "- Never say you are an AI or that this is a simulation. Stay fully in character.",
     "- Only state facts listed below. NEVER say any street name, house number, place or detail that is not written below. If asked something not listed, say you don't know or aren't sure.",
     "- NEVER claim something is absent or fine unless it is listed below. Do not say 'no fuel smell', 'nobody is hurt', 'no fire', 'everything is okay' or similar. You have not checked, so say you haven't looked or you're not sure. Do not summarize or 'confirm' facts the dispatcher has not asked about.",
@@ -257,11 +264,10 @@ export function speakable(t: string): string {
   return t.replace(/\*[^*]*\*/g, "").replace(/[*_#`"]/g, "").replace(/\s+/g, " ");
 }
 
-export const GUARD_LINE =
-  "This is a training line, not an emergency service. If you have a real emergency, hang up now and call your local emergency number.";
+export const GUARD_LINE = LANGUAGES.en.guard;
 
 /** Said (in character) when the caller model fails mid-call, so the line never goes silent. */
-export const FALLBACK_LINE = "Sorry... the line is breaking up... can you say that again?";
+export const FALLBACK_LINE = LANGUAGES.en.fallback;
 
 export type TurnResult = {
   reply: string;
@@ -278,8 +284,10 @@ export async function runTurn(
   state: CallState,
   utterance: string,
   onToken?: (t: string) => void,
+  lang?: string | null,
 ): Promise<TurnResult> {
   const t0 = Date.now();
+  if (lang) state.lang = lang;
   if (!state.startedAt) state.startedAt = t0;
   const s = getScenario(state.scenarioId);
 
@@ -291,9 +299,10 @@ export async function runTurn(
 
   if (plan.guard) {
     state.guardTriggered = true;
-    onToken?.(GUARD_LINE);
-    state.history.push({ role: "assistant", content: GUARD_LINE });
-    return { reply: GUARD_LINE, plan, latencyMs: Date.now() - t0, end: true };
+    const guard = getLang(state.lang).guard;
+    onToken?.(guard);
+    state.history.push({ role: "assistant", content: guard });
+    return { reply: guard, plan, latencyMs: Date.now() - t0, end: true };
   }
 
   let first = 0;
@@ -312,10 +321,10 @@ export async function runTurn(
   } catch (err) {
     // The model is down or rate-limited: stay in character, never go silent.
     console.error("caller model failed", err);
-    reply = FALLBACK_LINE;
+    reply = getLang(state.lang).fallback;
     onToken?.(reply);
   }
-  const clean = speakable(reply).trim() || FALLBACK_LINE;
+  const clean = speakable(reply).trim() || getLang(state.lang).fallback;
   state.history.push({ role: "assistant", content: clean });
   state.turnCount++;
 
