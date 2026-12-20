@@ -54,7 +54,7 @@ export type Scenario = {
   id: string;
   title: string;
   incident: string;
-  /** "dtmf": the caller cannot speak and answers with keypad tones (1 yes, 2 no, 3 can't answer). */
+  /** "dtmf": the caller cannot speak and answers on a keypad that is read aloud by TTS (1 yes, 2 no, 3 can't answer). */
   mode?: "voice" | "dtmf";
   /** Keep out of random picks (inbound calls, shifts, daily) so judges and first-timers get a normal call. */
   optIn?: boolean;
@@ -280,7 +280,7 @@ export const SCENARIOS: Scenario[] = [
     mode: "dtmf",
     optIn: true,
     intro:
-      "First Ring training simulation. In this call the caller cannot speak. She answers on her keypad: one for yes, two for no, three for I can't answer. Watch the dispatch board for captions. Ask one yes or no question at a time. Answer the call.",
+      "First Ring training simulation. In this call the caller cannot speak. Her keypad answers are read out to you: yes, no, or I can't answer. Watch the dispatch board for captions. Ask one yes or no question at a time. Answer the call.",
     building: 21,
     initialPanic: 75,
     caller: {
@@ -288,7 +288,7 @@ export const SCENARIOS: Scenario[] = [
       age: 27,
       persona:
         "Noor, 27, alone in her apartment. She ate dinner with peanut sauce and her throat is swelling shut; she can only wheeze, so she cannot speak and answers ONLY by pressing phone keys. She understands everything the dispatcher says.",
-      opening: "(Silence on the line, then keypad tones.)",
+      opening: "(Silence on the line, then a keypad answer read aloud.)",
       voice: { provider: "Google", voice: "en-US-Journey-O", polly: "Polly.Joanna-Neural" },
     },
     facts: [

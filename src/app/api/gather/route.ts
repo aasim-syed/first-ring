@@ -39,9 +39,9 @@ export async function POST(req: Request) {
     return twiml(say(FALLBACK_LINE) + gather);
   }
 
-  if (result.end) return end(result.digits ? undefined : result.reply);
-  // Keypad callers press keys instead of speaking (the caption is on the board).
-  if (result.digits) return twiml(`<Play digits="${result.digits}"/>` + gather);
+  if (result.end) return end(result.speech ?? result.reply);
+  // Keypad callers: read the keypad answer aloud (the full caption is on the board).
+  if (result.speech) return twiml(say(result.speech) + gather);
   return twiml(say(result.reply) + gather);
 
   function end(last?: string) {

@@ -398,7 +398,7 @@ test("opt-in scenarios never come up unannounced (inbound calls, shifts, daily)"
   for (let d = 1; d <= 60; d++) assert.ok(!getScenario(dailyScenarioId(`2027-02-${String(d).padStart(2, "0")}`)).optIn);
 });
 
-test("keypad caller: yes/no keys, house number digits, and a caption for the board", () => {
+test("keypad caller: yes/no keys, house number digits, and a caption for the board", async () => {
   const s = getScenario("noor");
   assert.equal(s.mode, "dtmf");
   const st = newState("noor");
@@ -409,6 +409,11 @@ test("keypad caller: yes/no keys, house number digits, and a caption for the boa
   const a = keypadReply(s, st, addr);
   assert.equal(a.digits, "2417");
   assert.match(a.caption, /^Keypad 2 4 1 7:/);
+  const { keypadSpeech } = await import("../src/lib/engine");
+  assert.equal(keypadSpeech("2417"), "two, four, one, seven.");
+  assert.equal(keypadSpeech("1"), "Yes.");
+  assert.equal(keypadSpeech("2"), "No.");
+  assert.equal(keypadSpeech("13"), "Yes. I can't answer that.");
 
   const no = applyRules(s, st, analysis({ tone: "calm", asked: ["n_breath"] }));
   assert.equal(keypadReply(s, st, no).digits, "2"); // "can you breathe?" -> no

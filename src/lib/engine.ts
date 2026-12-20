@@ -281,8 +281,10 @@ export type TurnResult = {
   plan: TurnPlan;
   latencyMs: number;
   end: boolean;
-  /** Keypad scenarios: the tones the caller "presses". `reply` then holds the caption shown on the board. */
+  /** Keypad scenarios: the keys the caller "presses". `reply` then holds the caption shown on the board. */
   digits?: string;
+  /** Keypad scenarios: what the line reads aloud (TTS) for those keys, e.g. "Yes." or "two, four, one, seven." */
+  speech?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -301,6 +303,14 @@ export function limitToOneAnswer(state: CallState, plan: TurnPlan): string[] {
   }
   plan.newlyRevealed = plan.newlyRevealed.slice(0, 1);
   return held;
+}
+
+/** What a keypad press sounds like when read aloud: yes/no/can't, or digits one by one (a house number). */
+export function keypadSpeech(digits: string): string {
+  const WORD: Record<string, string> = { "1": "Yes.", "2": "No.", "3": "I can't answer that." };
+  const NUM = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  // Four or more digits in a row is a number (house number), not a string of answers.
+  return digits.length >= 4 ? digits.split("").map((d) => NUM[+d]).join(", ") + "." : digits.split("").map((d) => WORD[d] ?? d).join(" ");
 }
 
 export function keypadReply(s: Scenario, state: CallState, plan: TurnPlan, held: string[] = []): { digits: string; caption: string } {
@@ -356,7 +366,7 @@ export async function runTurn(
     const { digits, caption } = keypadReply(s, state, plan, held);
     state.history.push({ role: "assistant", content: caption });
     state.turnCount++;
-    return { reply: caption, plan, latencyMs: Date.now() - t0, end: state.wrapUp, digits };
+    return { reply: caption, plan, latencyMs: Date.now() - t0, end: state.wrapUp, digits, speech: keypadSpeech(digits) };
   }
 
   let first = 0;
@@ -386,7 +396,7 @@ export async function runTurn(
 }
 
 /** Silence handling: the dispatcher went quiet. Panic climbs; after 3 nudges the caller hangs up. */
-export function silenceNudge(state: CallState): { line: string; hangup: boolean; digits?: string } {
+export function silenceNudge(state: CallState): { line: string; hangup: boolean; digits?: string; speech?: string } {
   if (scenarioOf(state).mode === "dtmf") return keypadSilence(state);
   const l = getLang(state.lang);
   const n = state.silenceNudges ?? 0;
@@ -404,7 +414,7 @@ export function silenceNudge(state: CallState): { line: string; hangup: boolean;
   return { line, hangup: false };
 }
 
-function keypadSilence(state: CallState): { line: string; hangup: boolean; digits?: string } {
+function keypadSilence(state: CallState): { line: string; hangup: boolean; digits?: string; speech?: string } {
   const n = state.silenceNudges ?? 0;
   state.silenceNudges = n + 1;
   state.panic = clampPanic(state.panic + 8);
@@ -416,7 +426,7 @@ function keypadSilence(state: CallState): { line: string; hangup: boolean; digit
   }
   const line = `Keypad 3 3 3: still there, can't speak, waiting for you.`;
   if (state.turnCount > 0) state.history.push({ role: "assistant", content: line });
-  return { line, hangup: false, digits: "333" };
+  return { line, hangup: false, digits: "333", speech: "I can't answer. Are you still there?" };
 }
 
 /** A panicked caller talks over a long, rambling dispatcher turn. Returns a short cut-in or null. */

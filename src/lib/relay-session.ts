@@ -2,7 +2,7 @@
 // same code runs on Vercel (upgradeWebSocket) and in the local dev relay.
 //
 // Twilio -> us:  setup | prompt | interrupt | dtmf | error
-// us -> Twilio:  text {token,last} | sendDigits {digits} | play | language | end
+// us -> Twilio:  text {token,last} | play | language | end
 // Docs: https://www.twilio.com/docs/voice/conversationrelay/websocket-messages
 
 import { addTurn, attachSid, getCall, saveState } from "./db";
@@ -50,9 +50,9 @@ export function handleRelaySocket(ws: Socket) {
   async function onSilence() {
     if (!state || !callId || ending) return;
     const id = callId;
-    const { line, hangup, digits } = silenceNudge(state);
-    // Keypad callers can't speak: they tap keys (the caption goes to the board, not the TTS).
-    if (digits) send({ type: "sendDigits", digits });
+    const { line, hangup, speech } = silenceNudge(state);
+    // Keypad callers can't speak: the line reads their keypad answer aloud, the caption goes to the board.
+    if (speech) send({ type: "text", token: speech, last: true });
     else if (scenarioOf(state).mode !== "dtmf") send({ type: "text", token: line, last: true });
     await Promise.all([addTurn(id, "caller", line, state.panic), saveState(id, state)]);
     if (hangup) {
@@ -143,9 +143,8 @@ export function handleRelaySocket(ws: Socket) {
         } finally {
           turnInFlight = false;
         }
-        // Keypad caller: send tones instead of speech (the caption is stored as the caller's turn).
-        if (result.digits) send({ type: "sendDigits", digits: result.digits });
-        else send({ type: "text", token: "", last: true });
+        // Keypad caller: TTS reads the keypad answer aloud (the full caption is stored as the caller's turn).
+        send({ type: "text", token: result.speech ?? "", last: true });
         if (env.ambience) {
           for (const id of state.firedEvents.filter((e) => !firedBefore.has(e))) {
             const sfx = eventSfx(id);
