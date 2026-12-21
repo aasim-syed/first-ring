@@ -6,8 +6,9 @@ import { randomScenarioId, scenarioOfRow } from "@/lib/scenarios";
 import { languageTwiml } from "@/lib/languages";
 import { readTwilioForm, signCallId, twiml, xmlEscape } from "@/lib/twilio";
 
-const INTRO =
-  "First Ring training simulation. You are the emergency dispatcher. The caller is connecting now. Answer the call.";
+// Keep this very short: nothing the trainee says is heard until the line connects after it, so a long intro
+// swallows their opening "911, what's the address of your emergency?" (measured: 0/6 registered at 4 s).
+const INTRO = "First Ring training call. Answer the call.";
 
 export async function POST(req: Request) {
   const params = await readTwilioForm(req);
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
 
   const row = (await getCall(callId))!;
   const s = scenarioOfRow(row);
-  const intro = `<Say voice="Polly.Joanna-Neural">${xmlEscape(s.intro ?? INTRO)}</Say><Pause length="1"/>`;
+  const intro = `<Say voice="Polly.Joanna-Neural">${xmlEscape(s.intro ?? INTRO)}</Say>`;
 
   if (env.voiceMode === "gather") {
     const action = xmlEscape(`${env.baseUrl}/api/gather?callId=${callId}`);
