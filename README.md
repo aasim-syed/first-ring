@@ -27,6 +27,9 @@ When the call ends, an AI supervisor scores it against the scenario's ground tru
 
 ![Supervisor debrief with score breakdown and coaching tip](docs/screenshots/supervisor-debrief.png)
 
+## Why it matters
+Dispatcher training leans on experienced staff role-playing callers. Sim911 (AAAI 2025, Nashville pilot: 26.55 hours across 4 training classes) found 9 of 10 respondents rated an LLM-simulated caller on par with or better than human-led training; a small, self-reported sample. First Ring adds a real phone call, panic that reacts to how you speak, and a scored debrief with a per-trainee trend. We have **not** piloted it with real dispatchers yet, so we make no claims about learning outcomes; a four-week one-class pilot plan is in `docs/devpost-submission.md`.
+
 ## How it works
 
 ![First Ring architecture](docs/architecture.png)

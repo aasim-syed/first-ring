@@ -16,7 +16,18 @@ Track 2: The Voice-First NPC
 ## About the project (main description; Devpost supports Markdown)
 
 ### Inspiration
-Emergency dispatch centers are chronically short-staffed, and training a new dispatcher means pulling experienced dispatchers off live phones to role-play panicked callers. Research systems like Sim911 found that most trainees rated LLM-simulated callers as good as or better than human role-play. But the phone is where the real job happens, so we wanted the training to happen on a real call too.
+Emergency dispatch centers are chronically short-staffed, and training a new dispatcher means pulling experienced dispatchers off live phones to role-play panicked callers. Sim911 (AAAI 2025) found 9 of 10 respondents rated an LLM-simulated caller on par with or better than human role-play. But the phone is where the real job happens, so we wanted the training to happen on a real call too.
+
+### Why it matters, and how we'd measure it
+**The gap:** dispatcher training leans on experienced staff role-playing callers, which is labor-intensive and time-consuming, and rarely covers the callers who are hardest to serve (the Sim911 authors' words).
+
+**Evidence this approach works:** Sim911 (AAAI 2025), an LLM-powered text simulation piloted at Nashville's emergency communications department, was used for 26.55 hours across 4 training classes. 9 of 10 respondents (trainees, dispatchers and training officers) rated it on par with or better than human-led training. That is a small, self-reported sample. First Ring adds what it lacks: a real phone call, a caller whose panic reacts to your tone, and a scored debrief.
+
+**What First Ring measures on every call:** time to location, hazards asked, instructions given, caller control and listening (including how often you talked over a panicked caller), the full panic curve, and reply latency. The trainer dashboard turns that into each trainee's score trend and weakest skill.
+
+**Scale:** one scenario, written once in plain English by a trainer, can be practised by any number of trainees, at any hour, with no experienced dispatcher tied up as the role-player. Every practice call that doesn't need a human role-player gives that person their time back.
+
+**What a pilot would test (targets, not results yet):** one training class, three calls a week for four weeks, comparing each trainee's first-week and last-week score, time to location and weakest-skill trend from the dashboard, plus trainer feedback. We have not run a pilot with real dispatchers yet, so we make no claims about learning outcomes.
 
 ### What it does
 **First Ring** turns AI characters into callers in crisis. Six callers ring you as the 911 dispatcher:
