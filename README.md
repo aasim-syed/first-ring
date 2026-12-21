@@ -10,6 +10,7 @@ Start a shift and your real phone rings. On the line is an AI caller in crisis: 
 > ⚠️ Training simulation only. Not connected to any emergency service.
 
 ## Try it in 30 seconds
+- 🎬 **Watch the 2:43 demo:** <https://youtu.be/ebQAQ-SuRcY>
 - 📞 **Call +1 (656) 259-8412** and answer as the 911 dispatcher, or
 - 🌐 **Take the call in your browser** (no phone, any country): <https://first-ring-theta.vercel.app/practice>
 - Open with: *"911, what's the address of your emergency?"* Calm, one-at-a-time questions lower the caller's panic; rushing raises it.
