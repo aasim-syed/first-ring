@@ -82,7 +82,7 @@ twilio, conversationrelay, twilio-voice-sdk, groq, nextjs, vercel, neon, postgre
 - Phone number for judges: +1 (656) 259-8412
 
 ## Video
-https://youtu.be/JOioFk67n0k  (2:37, live call from the first seconds; real phone footage of the call coming in; calm vs rushed dispatcher on the same caller; dispatcher voice is synthetic TTS, labelled on screen)
+https://youtu.be/zeO-eFGDuUs  (2:36, live call from the first seconds; real phone footage of the call coming in; calm vs rushed dispatcher on the same caller; dispatcher voice is synthetic TTS, labelled on screen)
 
 ---
 

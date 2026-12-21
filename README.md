@@ -10,7 +10,7 @@ Your phone rings. On the line is an AI caller in crisis, and you are the dispatc
 > ⚠️ Training simulation only. Not connected to any emergency service.
 
 ## Try it in 30 seconds
-- 🎬 **Demo video (2:37):** <https://youtu.be/JOioFk67n0k>. Two real calls to the live app on Twilio (plus real phone footage of the call coming in): a calm dispatcher takes the caller's panic from 85 to 0, a rushed one leaves it in the 70s. The dispatcher voice in it is synthetic (TTS), labelled on screen.
+- 🎬 **Demo video (2:36):** <https://youtu.be/zeO-eFGDuUs>. Two real calls to the live app on Twilio (plus real phone footage of the call coming in): a calm dispatcher takes the caller's panic from 85 to 0, a rushed one leaves it in the 70s. The dispatcher voice in it is synthetic (TTS), labelled on screen.
 - 📞 **Call +1 (656) 259-8412** and answer as the 911 dispatcher, or
 - 🌐 **Take the call in your browser** (no phone, any country, no login): <https://first-ring-theta.vercel.app/practice>
 - 🧑‍⚖️ **Judges:** a 90-second test guide that maps each criterion to where you can see it: <https://first-ring-theta.vercel.app/judges>
