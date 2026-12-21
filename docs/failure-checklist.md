@@ -27,9 +27,9 @@ Legend: ✅ fixed/verified in code · 🔧 fixed in this pass · 👤 needs a hu
 ## C. Judge experience
 - [x] ✅ Browser calling works without a phone (`/practice`); instructions in Devpost doc
 - [x] ✅ Silent replay at `/call/demo` as a no-risk fallback
-- [ ] 👤 Devpost testing instructions say: "if the phone doesn't ring (international/spam filter), use the browser link"
+- [ ] 👤 Devpost testing instructions say: "if the phone doesn't ring (international/spam filter), use the browser link" (the home page now says this)
 - [ ] 👤 Experimental flags (`AMBIENCE`, `TALK_OVER`, `VOICE_AWARE`, `AUTO_LANGUAGE`): enable only if tested on a live call; otherwise leave off and don't mention in the video
-- [ ] 👤 Front page leads with the single core loop (call → panic reacts to your voice → debrief); secondary features are not the first thing a judge sees
+- [x] 🔧 Front page leads with the single core loop: header trimmed to demo, trainers and GitHub; daily, create and best calls moved to the footer; phone number is prominent with a browser fallback note
 
 ## D. Credibility
 - [x] 🔧 README test count fixed (68 tests, CI runs tests + lint + typecheck)

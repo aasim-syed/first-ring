@@ -35,10 +35,7 @@ export default function Home() {
         </Link>
         <nav className="flex items-center gap-1">
           <Button variant="ghost" size="sm" render={<Link href="/call/demo" />}>Watch a demo call</Button>
-          <Button variant="ghost" size="sm" render={<Link href="/daily" />}>Daily challenge</Button>
-          <Button variant="ghost" size="sm" render={<Link href="/create" />}>Create a caller</Button>
           <Button variant="ghost" size="sm" render={<Link href="/trainer" />}>For trainers</Button>
-          <Button variant="ghost" size="sm" render={<Link href="/best" />}>Best calls</Button>
           <Button variant="ghost" size="sm" render={<a href="https://github.com/aasim-syed/first-ring" target="_blank" rel="noreferrer" />}>GitHub</Button>
         </nav>
       </header>
@@ -75,14 +72,20 @@ export default function Home() {
             <p className="mb-3 text-sm text-muted-foreground">Or have us ring your phone for a full shift:</p>
             <StartShift />
           </div>
-          <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-            <Phone className="size-4" />
-            {phone ? (
-              <>Or call <span className="font-mono text-foreground">{phone}</span> and answer as the dispatcher.</>
-            ) : (
-              <>Or call our number and answer as the dispatcher.</>
-            )}
-          </p>
+          <div className="mt-4 rounded-lg border bg-card/60 p-3 text-sm text-muted-foreground">
+            <p className="flex items-center gap-2">
+              <Phone className="size-4 shrink-0" />
+              {phone ? (
+                <span>Or call <span className="font-mono text-base text-foreground">{phone}</span> and answer as the dispatcher.</span>
+              ) : (
+                <span>Or call our number and answer as the dispatcher.</span>
+              )}
+            </p>
+            <p className="mt-1 pl-6 text-xs">
+              Calling from outside the US, or it doesn&apos;t ring? Use{" "}
+              <Link href="/practice" className="underline underline-offset-2">Take a call now</Link> instead.
+            </p>
+          </div>
         </div>
 
         <div className="relative aspect-[4/3] w-full">
@@ -154,6 +157,12 @@ export default function Home() {
       </section>
 
       <footer className="relative z-10 border-t py-6 text-center text-xs text-muted-foreground">
+        <nav className="mb-3 flex flex-wrap justify-center gap-x-4 gap-y-1">
+          <Link href="/daily" className="hover:text-foreground">Daily challenge</Link>
+          <Link href="/create" className="hover:text-foreground">Create a caller</Link>
+          <Link href="/best" className="hover:text-foreground">Best calls</Link>
+          <Link href="/trainer" className="hover:text-foreground">For trainers</Link>
+        </nav>
         First Ring is a training simulation and is not connected to any emergency service. Built with Twilio ConversationRelay, Groq, Neon and Vercel.
       </footer>
     </main>
