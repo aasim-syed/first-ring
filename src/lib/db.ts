@@ -377,7 +377,7 @@ export type DebriefRow = {
 /** A player's most recent finished calls (for weak-spot coaching). */
 export async function playerRecent(playerId: string, limit = 8): Promise<DebriefRow[]> {
   return (await sql()`
-    SELECT id, scenario_id, player, player_id, score, created_at, debrief->'breakdown' AS breakdown, debrief->'badges' AS badges
+    SELECT id, scenario_id, player, player_id, score, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at, debrief->'breakdown' AS breakdown, debrief->'badges' AS badges
     FROM calls WHERE player_id = ${playerId} AND status = 'ended' AND score IS NOT NULL
     ORDER BY created_at DESC LIMIT ${limit}`) as DebriefRow[];
 }
@@ -405,7 +405,7 @@ export async function teamsLastMinute(): Promise<number> {
 
 export async function teamCalls(code: string, limit = 600): Promise<DebriefRow[]> {
   return (await sql()`
-    SELECT id, scenario_id, player, player_id, score, created_at, debrief->'breakdown' AS breakdown, debrief->'badges' AS badges
+    SELECT id, scenario_id, player, player_id, score, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at, debrief->'breakdown' AS breakdown, debrief->'badges' AS badges
     FROM calls WHERE team_code = ${code} AND status = 'ended' AND score IS NOT NULL
     ORDER BY created_at DESC LIMIT ${limit}`) as DebriefRow[];
 }

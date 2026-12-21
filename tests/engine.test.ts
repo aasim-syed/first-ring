@@ -936,6 +936,17 @@ test("trainer roll-up: one row per nickname, lowest average first, trend, weakes
   assert.ok(sam.scores.length <= 12);
 });
 
+test("trainer roll-up accepts timestamps as Date objects (the database driver returns them)", () => {
+  const calls = [call("Lee", 70, "2027-01-08"), call("Lee", 80, "2027-01-09")].map((c) => ({
+    ...c,
+    created_at: new Date(c.created_at) as unknown as string,
+  }));
+  const [lee] = rollUp(calls, "2027-01-09");
+  assert.equal(lee.calls, 2);
+  assert.equal(lee.streak, 2);
+  assert.equal(typeof lee.lastSeen, "string");
+});
+
 test("team codes are easy to read aloud and validated", () => {
   const code = newTeamCode();
   assert.match(code, /^[A-HJ-NP-Z2-9]{6}$/);

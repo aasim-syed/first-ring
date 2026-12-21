@@ -58,7 +58,9 @@ export function rollUp(calls: CallSummary[], today: string): TraineeRow[] {
   }
   const rows: TraineeRow[] = [];
   for (const list of by.values()) {
-    const sorted = [...list].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    const sorted = [...list]
+      .map((c) => ({ ...c, created_at: new Date(c.created_at).toISOString() }))
+      .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     const scores = sorted.map((c) => c.score);
     const avgOf = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const trend = scores.length >= 4 ? Math.round(avgOf(scores.slice(-3)) - avgOf(scores.slice(-6, -3).length ? scores.slice(-6, -3) : scores.slice(0, -3))) : null;
