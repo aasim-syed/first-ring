@@ -987,3 +987,9 @@ test("creator keeps an unreliable-witness slip only where it makes sense, and se
   const noAgency = buildScenario(draft(), "c0123456789abcdef");
   assert.equal(noAgency.agency, "ems");
 });
+
+test("webhook with a non-form body is rejected, not a 500", async () => {
+  const { readTwilioForm } = await import("../src/lib/twilio");
+  const res = await readTwilioForm(new Request("https://x.test/api/voice", { method: "POST" }));
+  assert.equal(res, null);
+});

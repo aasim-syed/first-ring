@@ -255,6 +255,26 @@ export async function shiftsToday(phone: string): Promise<number> {
   return rows[0]?.n ?? 0;
 }
 
+/** All calls started in the last 24 h: a global spend guard so a flood can't drain the Twilio balance. */
+export async function callsLast24h(): Promise<number> {
+  const rows = (await sql()`
+    SELECT count(*)::int AS n FROM calls WHERE created_at > now() - interval '24 hours'`) as { n: number }[];
+  return rows[0]?.n ?? 0;
+}
+
+/** Health numbers for /status: no phone numbers, no transcripts. */
+export async function healthStats(): Promise<{ calls24h: number; graded24h: number; latencies: number[] }> {
+  const q = sql();
+  const [c] = (await q`
+    SELECT count(*)::int AS calls, count(score)::int AS graded
+    FROM calls WHERE created_at > now() - interval '24 hours'`) as { calls: number; graded: number }[];
+  const lat = (await q`
+    SELECT latency_ms FROM turns
+    WHERE speaker = 'caller' AND latency_ms IS NOT NULL AND created_at > now() - interval '24 hours'
+    ORDER BY created_at DESC LIMIT 500`) as { latency_ms: number }[];
+  return { calls24h: c?.calls ?? 0, graded24h: c?.graded ?? 0, latencies: lat.map((r) => r.latency_ms) };
+}
+
 export async function browserCallsLastMinute(): Promise<number> {
   const rows = (await sql()`
     SELECT count(*)::int AS n FROM calls

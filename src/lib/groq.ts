@@ -8,8 +8,20 @@ const URL = "https://api.groq.com/openai/v1/chat/completions";
 // primary model is busy (429) or down (5xx), fall through to the next one.
 const FALLBACKS = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
-function chain(primary: string) {
-  return [primary, ...FALLBACKS.filter((m) => m !== primary)];
+type Target = { url: string; key: string; model: string; extra: Record<string, unknown> };
+
+function chain(primary: string): Target[] {
+  const groq: Target[] = [primary, ...FALLBACKS.filter((m) => m !== primary)].map((model) => ({
+    url: URL,
+    key: env.groqKey,
+    model,
+    extra: effort(model),
+  }));
+  // Optional last resort on a DIFFERENT provider (any OpenAI-compatible endpoint), so a Groq
+  // key-wide rate limit or outage doesn't take every call down.
+  const { FALLBACK_LLM_URL: url, FALLBACK_LLM_KEY: key, FALLBACK_LLM_MODEL: model } = process.env;
+  if (url && key && model) groq.push({ url, key, model, extra: {} });
+  return groq;
 }
 
 /** Turn off / minimise "thinking" for low latency. */
@@ -23,18 +35,18 @@ const FIRST_BYTE_MS = Number(process.env.GROQ_TIMEOUT_MS || 4000);
 
 async function post(body: Record<string, unknown>, primary: string, signal?: AbortSignal) {
   let lastErr = "";
-  for (const model of chain(primary)) {
+  for (const { url, key, model, extra } of chain(primary)) {
     if (signal?.aborted) throw new Error("Groq: aborted");
     const timer = new AbortController();
     const timeout = setTimeout(() => timer.abort(), FIRST_BYTE_MS);
     const combined = signal ? AbortSignal.any([signal, timer.signal]) : timer.signal;
     let res: Response;
     try {
-      res = await fetch(URL, {
+      res = await fetch(url, {
         method: "POST",
         signal: combined,
-        headers: { Authorization: `Bearer ${env.groqKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, model, ...effort(model) }),
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, model, ...extra }),
       });
     } catch (err) {
       clearTimeout(timeout);

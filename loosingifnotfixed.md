@@ -204,3 +204,13 @@ Voice-over: one sentence on "the engine owns the truth, the LLM owns the acting"
 - Whether the live deployment already has the Groq-timeout fix and the DB migration.
 - That `qwen3.8-27b` is the model actually serving calls.
 - Live behavior of `AMBIENCE`, `TALK_OVER`, `VOICE_AWARE`, `AUTO_LANGUAGE`.
+
+---
+
+## 10. Done since this file was written (Dec 21)
+- Merged the reliability branch; migration run on live Neon; video link and cleaned story on Devpost.
+- Webhook with a non-form body now returns 403 (was 500).
+- Optional second LLM provider fallback (`FALLBACK_LLM_*`). **YOU: set these three env vars in Vercel** (any OpenAI-compatible provider) or the fallback does nothing.
+- Spend guard `DAILY_CALL_CAP` (default 400/24 h) on inbound calls and shifts.
+- `/judges` (90-second test guide mapped to the five criteria) and `/status` (measured median/p95 reply time, call counts).
+- **YOU: add `https://first-ring-theta.vercel.app/judges` to the Devpost testing instructions** and quote the real p95 from `/status` after a few test calls.

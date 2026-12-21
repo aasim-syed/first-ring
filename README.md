@@ -125,7 +125,11 @@ Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (p
 ## Reliability
 - **Latency is visible:** the dispatch board shows the live median and p95 time to the caller's first words, measured per turn.
 - **No dead air:** if the model is down or rate-limited the caller says *"Sorry... the line is breaking up... can you say that again?"* and the call continues. Groq also falls back across models automatically.
-- **Tested:** `pnpm test` runs 68 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
+- **Tested:** `pnpm test` runs 70 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
+
+- **Second LLM provider (optional):** set `FALLBACK_LLM_URL`, `FALLBACK_LLM_KEY` and `FALLBACK_LLM_MODEL` (any OpenAI-compatible endpoint) and it is tried after all Groq models fail, so a key-wide rate limit doesn't end the call.
+- **Spend guard:** past `DAILY_CALL_CAP` (default 400 per rolling 24 h) the number politely declines instead of draining the Twilio balance.
+- **Live numbers:** `/status` shows calls, graded calls and the measured median and p95 reply time from real turns. `/judges` is a 90-second test guide that maps each judging criterion to where it can be seen.
 
 ## Safety
 - Every call opens with a spoken training-simulation disclaimer.

@@ -1,5 +1,5 @@
 // Twilio Voice webhook. Inbound calls to our number AND outbound shift calls land here.
-import { createCall, getCall, attachSid } from "@/lib/db";
+import { createCall, getCall, attachSid, callsLast24h } from "@/lib/db";
 import { newState } from "@/lib/engine";
 import { env } from "@/lib/env";
 import { randomScenarioId, scenarioOfRow } from "@/lib/scenarios";
@@ -23,6 +23,12 @@ export async function POST(req: Request) {
     if (!row) return twiml(`<Say>Sorry, this call has expired.</Say><Hangup/>`);
     if (params.CallSid) await attachSid(callId, params.CallSid);
   } else {
+    // Spend guard: a public number can be flooded. Past the daily cap, decline politely
+    // (default is far above any judging load; override with DAILY_CALL_CAP).
+    const cap = Math.max(1, Number(process.env.DAILY_CALL_CAP || 400));
+    if ((await callsLast24h().catch(() => 0)) >= cap) {
+      return twiml(`<Say>First Ring is very busy right now. Please try the browser version, or call back later.</Say><Hangup/>`);
+    }
     // Inbound call from anyone (judges!): pick a scenario.
     callId = crypto.randomUUID();
     const scenarioId = randomScenarioId();

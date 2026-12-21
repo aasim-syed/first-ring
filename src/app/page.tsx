@@ -35,6 +35,7 @@ export default function Home() {
         </Link>
         <nav className="flex items-center gap-1">
           <Button variant="ghost" size="sm" render={<Link href="/call/demo" />}>Watch a demo call</Button>
+          <Button variant="ghost" size="sm" render={<Link href="/judges" />}>Judges</Button>
           <Button variant="ghost" size="sm" render={<Link href="/trainer" />}>For trainers</Button>
           <Button variant="ghost" size="sm" render={<a href="https://github.com/aasim-syed/first-ring" target="_blank" rel="noreferrer" />}>GitHub</Button>
         </nav>

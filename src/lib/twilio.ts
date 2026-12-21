@@ -10,7 +10,12 @@ export function client() {
 
 /** Parse a Twilio webhook (form-encoded) and verify its signature. */
 export async function readTwilioForm(req: Request): Promise<Record<string, string> | null> {
-  const form = await req.formData();
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return null; // not a form-encoded Twilio request: reject like a bad signature
+  }
   const params: Record<string, string> = {};
   form.forEach((v, k) => (params[k] = String(v)));
   if (env.skipSignature) return params;

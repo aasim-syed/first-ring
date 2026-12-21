@@ -47,3 +47,24 @@ test("a caller-side abort is not retried", async () => {
     globalThis.fetch = real;
   }
 });
+
+test("after Groq fails, an optional second provider answers", async () => {
+  process.env.FALLBACK_LLM_URL = "https://other.example/v1/chat/completions";
+  process.env.FALLBACK_LLM_KEY = "k2";
+  process.env.FALLBACK_LLM_MODEL = "other-model";
+  const { streamChat } = await import("../src/lib/groq");
+  const real = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = ((url: string) => {
+    urls.push(String(url));
+    return Promise.resolve(String(url).includes("other.example") ? sse("backup") : new Response("busy", { status: 429 }));
+  }) as typeof fetch;
+  try {
+    const out = await streamChat([{ role: "user", content: "hi" }], () => {});
+    assert.equal(out, "backup");
+    assert.equal(urls.length, 4); // 3 Groq models, then the other provider
+  } finally {
+    globalThis.fetch = real;
+    delete process.env.FALLBACK_LLM_URL;
+  }
+});

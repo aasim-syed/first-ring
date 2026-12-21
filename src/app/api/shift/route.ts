@@ -1,6 +1,6 @@
 // Starts a shift: the trainee's phone will ring with 3 emergencies in a row.
 import { z } from "zod";
-import { createCall, createShift, shiftsToday } from "@/lib/db";
+import { callsLast24h, createCall, createShift, shiftsToday } from "@/lib/db";
 import { DIFFICULTIES, newState } from "@/lib/engine";
 import { shuffledScenarioIds } from "@/lib/scenarios";
 import { placeCall } from "@/lib/twilio";
@@ -21,6 +21,10 @@ export async function POST(req: Request) {
   const limit = Math.max(1, Number(process.env.SHIFT_LIMIT || 10));
   if ((await shiftsToday(phone)) >= limit) {
     return Response.json({ error: `Shift limit reached for today (${limit}). Come back tomorrow, dispatcher.` }, { status: 429 });
+  }
+
+  if ((await callsLast24h().catch(() => 0)) >= Math.max(1, Number(process.env.DAILY_CALL_CAP || 400))) {
+    return Response.json({ error: "First Ring is very busy right now. Use the browser version, or try again later." }, { status: 429 });
   }
 
   const shiftId = crypto.randomUUID();
