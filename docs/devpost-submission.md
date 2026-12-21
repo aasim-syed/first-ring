@@ -1,6 +1,6 @@
 # Devpost submission: copy/paste fields
 
-> Draft as of Dec 13, 2026. Update the "Try it" section and video link before the final submission.
+> Updated Dec 21, 2026. Still to do before submitting: paste the YouTube link (Video section), re-test the phone number and browser link on the final deploy, and only mention experimental features (ambience, talk-over, voice-aware panic, auto language) if you have tried them on a live call.
 
 ## Project name
 First Ring
@@ -19,29 +19,34 @@ Track 2: The Voice-First NPC
 Emergency dispatch centers are chronically short-staffed, and training a new dispatcher means pulling experienced dispatchers off live phones to role-play panicked callers. Research systems like Sim911 found that most trainees rated LLM-simulated callers as good as or better than human role-play. But the phone is where the real job happens, so we wanted the training to happen on a real call too.
 
 ### What it does
-**First Ring** turns AI characters into callers in crisis:
-- **Frank, 58:** his wife collapsed and isn't breathing. You have to get the address and coach him through CPR.
-- **Harold, 81:** smoke in his kitchen. He's polite, confused, and can't remember his house number, so you find it through landmarks.
+**First Ring** turns AI characters into callers in crisis. Six callers ring you as the 911 dispatcher:
+- **Frank, 58:** his wife collapsed and isn't breathing. Get the address and coach him through CPR.
+- **Harold, 81:** smoke in his kitchen. Polite, confused, can't remember his house number, so you find it through landmarks.
 - **Jess, 24:** a highway crash. She gives the wrong mile marker first and doesn't mention the fuel leak unless you ask.
+- **Maya, 9:** home alone, whispering from a bedroom closet during a break-in.
+- **Dana:** can only pretend to order a pizza because her partner is in the next room.
+- **Tariq:** his mother-in-law may be having a stroke; he gives a wrong house number first and corrects it only when you read it back.
 
-Each caller has a **panic level (0–100) that reacts to *how* you speak**. Calm, clear, one-at-a-time questions bring it down; rushing or repeating yourself sends it up, and a hysterical caller stops answering usefully. Facts only come out when you ask the right way, and the scenario changes mid-call ("her lips are turning blue!").
+Each caller has a **panic level (0-100) that reacts to *how* you speak**. Calm, clear, one-at-a-time questions bring it down; rushing, repeating yourself or talking over them sends it up, and a hysterical caller stops answering usefully. Facts only come out when you ask the right way, and the scenario changes mid-call ("her lips are turning blue!"). Pick Easy, Normal or Hard.
 
-While you talk, a **live dispatch board** fills in: transcript, a 3D city with the caller's location pin, a live *panic(t)* curve, and a checklist of key facts and instructions. When you hang up, an **AI supervisor grades the call** (time to location, hazards asked, instructions given, caller control) and writes coaching notes.
+While you talk, a **live dispatch board** fills in: transcript, a 3D city with the caller's location pin, a live *panic(t)* curve, latency (median and p95), and a checklist of key facts and instructions. When you hang up, an **AI supervisor grades the call** (time to location, hazards asked, instructions given, caller control, listening) and writes coaching notes.
 
-**Responsible by design:** every call opens with a training disclaimer, and if anyone signals a *real* emergency, the character drops immediately and tells them to hang up and dial their local emergency number.
+**For trainers and repeat practice:** a team dashboard (`/trainer`) shows each trainee's scores, trend and weakest skill; a scenario creator (`/create`) drafts a new caller from a plain-English description (validated so it can't break the engine); weak-spot coaching suggests the caller that trains your weakest skill; a daily challenge with a nickname leaderboard; streaks and badges; call transfer to EMS, fire or police with a scored handoff summary; callers who hang up and call back angrier if left at near-max panic; a text-only mode; and an opt-in keypad-only caller (Noor).
+
+**Responsible by design:** every call opens with a training disclaimer, and if anyone signals a *real* emergency, the character drops immediately and tells them to hang up and dial their local emergency number. That check is hard-coded and runs before any model call.
 
 ### How we built it
 - **Twilio Voice:** ConversationRelay for real-time speech-to-text, text-to-speech and barge-in; the Voice JS SDK so anyone can take a call from the browser; outbound calls for "shift mode"; status callbacks and `<Connect action>` to close out calls; a `<Gather>` speech fallback; optional SMS debrief.
 - **Scenario engine (the core idea):** *the engine owns the truth, the LLM owns the acting.* Each scenario is a "bible" of ground-truth facts with reveal conditions, a panic model and timed events. A fast LLM pass classifies what the dispatcher asked and their tone; deterministic rules decide which facts unlock and how panic moves; only then does the caller LLM generate a reply, and it only ever sees the facts it's allowed to say. This prevents made-up addresses and keeps scoring fair.
-- **Multilingual (optional):** with `AUTO_LANGUAGE=1`, Deepgram `multi` speech-to-text tags each utterance; when the dispatcher switches to Spanish, French, Hindi or German the caller switches voice and answers in that language, including the safety disclaimer.
-- **Alive on the line:** the caller escalates and eventually hangs up if you go silent, can cut in when you ramble (experimental), and scenario sounds (smoke alarm, siren) play over the call (experimental). Trainees can opt in to share a finished call on a public Best calls page.
+- **Multilingual (optional, off by default):** with `AUTO_LANGUAGE=1`, Deepgram `multi` speech-to-text tags each utterance; when the dispatcher switches to Spanish, French, Hindi or German the caller switches voice and answers in that language, including the safety disclaimer.
+- **Alive on the line:** the caller says "are you there?" and escalates if you go silent, and hangs up after three nudges. Trainees can opt in to share a finished call on a public Best calls page.
 - **Reasons to call back:** a daily challenge (same hard caller for everyone, nickname leaderboard, three attempts) and a public Best calls page to replay and try to beat.
 - **LLM:** Groq (`qwen3.8-27b`, ~150 ms per completion) with automatic fallback across models.
 - **App:** Next.js 16 on Vercel (Fluid Compute WebSockets for ConversationRelay), Neon Postgres, shadcn/ui, react-three-fiber, with a 3Blue1Brown-inspired visual style.
 
 ### Challenges we ran into
 - **Hallucinated addresses:** early on, a "panicked" caller would invent a plausible address. We fixed it by giving the model the *true* answer and telling it to only get the first syllables out ("Four... four twelve...") until the dispatcher calms them down.
-- **Latency on a voice call:** we split the turn into a tiny classification call and a streamed generation, and tuned prompts for 1–2 sentence spoken replies.
+- **Latency on a voice call:** we split the turn into a tiny classification call and a streamed generation, tuned prompts for 1-2 sentence spoken replies, and added a 4 second first-byte timeout per model so a hung model falls through to the next one instead of leaving dead air.
 - **Free-tier limits:** per-model token limits led us to add transparent model fallback, and trial-account voice restrictions led us to add browser calling.
 
 ### Accomplishments we're proud of
@@ -53,7 +58,7 @@ While you talk, a **live dispatch board** fills in: transcript, a 3D city with t
 Reliable voice NPCs come from strict separation: deterministic state for facts and scoring, generative models only for performance.
 
 ### What's next
-More scenarios (a child hiding during a break-in using keypad yes/no, a Spanish-speaking caller), trainer-authored scenarios in plain English, and a replay view that overlays the panic curve on the call audio.
+More scenarios, a Spanish-speaking caller as a first-class scenario, and trying it with a real dispatcher training program. The scenario creator and trainer dashboard are the first steps toward that.
 
 ---
 
@@ -96,7 +101,7 @@ No phone / outside the US? Take the call in your browser: https://first-ring-the
 **Testing instructions:**
 ```
 1. Open https://first-ring-theta.vercel.app/practice (or call the number above).
-2. Pick a caller (or "Surprise me") and answer. After the training disclaimer, say:
+2. Pick a caller (or "Surprise me") and answer. If the phone doesn't ring (international or spam filter), use the browser link. After the training disclaimer, say:
    "911, what's the address of your emergency?"
 3. Work the call: get the location, find out what happened, ask about hazards, give instructions.
    Calm, one-at-a-time questions lower the caller's panic; rushing raises it.
