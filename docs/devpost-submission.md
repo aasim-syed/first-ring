@@ -19,7 +19,7 @@ Track 2: The Voice-First NPC
 Emergency dispatch centers are chronically short-staffed, and training a new dispatcher means pulling experienced dispatchers off live phones to role-play panicked callers. Sim911 (AAAI 2025) found 9 of 10 respondents rated an LLM-simulated caller on par with or better than human role-play. But the phone is where the real job happens, so we wanted the training to happen on a real call too.
 
 ### Why it matters, and how we'd measure it
-**The gap:** dispatcher training leans on experienced staff role-playing callers, which is labor-intensive and time-consuming, and rarely covers the callers who are hardest to serve (the Sim911 authors' words).
+**The gap:** dispatcher training leans on experienced staff role-playing callers, which is labor-intensive and time-consuming, and, as the Sim911 authors note, often neglects the needs of underserved communities.
 
 **Evidence this approach works:** Sim911 (AAAI 2025), an LLM-powered text simulation piloted at Nashville's emergency communications department, was used for 26.55 hours across 4 training classes. 9 of 10 respondents (trainees, dispatchers and training officers) rated it on par with or better than human-led training. That is a small, self-reported sample. First Ring adds what it lacks: a real phone call, a caller whose panic reacts to your tone, and a scored debrief.
 
@@ -38,7 +38,7 @@ Emergency dispatch centers are chronically short-staffed, and training a new dis
 - **Dana:** can only pretend to order a pizza because her partner is in the next room.
 - **Tariq:** his mother-in-law may be having a stroke; he gives a wrong house number first and corrects it only when you read it back.
 
-Each caller has a **panic level (0-100) that reacts to *how* you speak**. Calm, clear, one-at-a-time questions bring it down; rushing, repeating yourself or talking over them sends it up, and a hysterical caller stops answering usefully. Facts only come out when you ask the right way, and the scenario changes mid-call ("her lips are turning blue!"). Pick Easy, Normal or Hard.
+Each caller has a **panic level (0-100) that reacts to *how* you speak**. Calm, clear, one-at-a-time questions bring it down; rushing, harshness or repeating yourself sends it up (talking over them also costs you Listening points), and a hysterical caller stops answering usefully. Facts only come out when you ask the right way, and the scenario changes mid-call ("her lips are turning blue!"). Pick Easy, Normal or Hard.
 
 While you talk, a **live dispatch board** fills in: transcript, a 3D city with the caller's location pin, a live *panic(t)* curve, latency (median and p95), and a checklist of key facts and instructions. When you hang up, an **AI supervisor grades the call** (time to location, hazards asked, instructions given, caller control, listening) and writes coaching notes.
 
