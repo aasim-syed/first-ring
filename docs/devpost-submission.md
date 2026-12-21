@@ -52,7 +52,7 @@ While you talk, a **live dispatch board** fills in: transcript, a 3D city with t
 - **Multilingual (optional, off by default):** with `AUTO_LANGUAGE=1`, Deepgram `multi` speech-to-text tags each utterance; when the dispatcher switches to Spanish, French, Hindi or German the caller switches voice and answers in that language, including the safety disclaimer.
 - **Alive on the line:** the caller says "are you there?" and escalates if you go silent, and hangs up after three nudges. Trainees can opt in to share a finished call on a public Best calls page.
 - **Reasons to call back:** a daily challenge (same hard caller for everyone, nickname leaderboard, three attempts) and a public Best calls page to replay and try to beat.
-- **LLM:** Groq (`qwen3.8-27b`, ~150 ms per completion) with automatic fallback across models.
+- **LLM:** Groq (`qwen3.8-27b`) with automatic fallback across models. Measured end-to-end reply time (caller's first words after the dispatcher stops) in the demo calls recorded Dec 21 2026: median 350 to 625 ms, p95 530 to 1170 ms. The live board and `/status` show the current numbers.
 - **App:** Next.js 16 on Vercel (Fluid Compute WebSockets for ConversationRelay), Neon Postgres, shadcn/ui, react-three-fiber, with a 3Blue1Brown-inspired visual style.
 
 ### Challenges we ran into

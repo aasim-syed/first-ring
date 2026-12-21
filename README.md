@@ -89,10 +89,10 @@ Phone ⇄ Twilio number ── TwiML <Connect><ConversationRelay> ──► wss:
 - **Streaks and badges:** an anonymous per-browser id (no phone number) tracks a UTC-day streak and 16 badges.
 
 ## Reliability
-- **Latency is visible:** the dispatch board and `/status` show the measured median and p95 time to the caller's first words, per turn.
+- **Latency is visible:** the dispatch board and `/status` show the measured median and p95 time to the caller's first words, per turn. In the demo calls recorded Dec 21 2026 the median was 350 to 625 ms and p95 530 to 1170 ms.
 - **No dead air:** each model attempt has a first-byte timeout (`GROQ_TIMEOUT_MS`, default 4000) and falls through to the next of three Groq models. If all fail, the caller says *"Sorry... the line is breaking up... can you say that again?"* and the call continues.
 - **Optional second LLM provider:** set `FALLBACK_LLM_URL`, `FALLBACK_LLM_KEY` and `FALLBACK_LLM_MODEL` (any OpenAI-compatible endpoint) and it is tried after all Groq models fail.
-- **Spend guard:** past `DAILY_CALL_CAP` (default 400 per rolling 24 h) the number politely declines instead of draining the Twilio balance. Check the balance any time with `pnpm balance`.
+- **Spend guard:** past `DAILY_CALL_CAP` (default 400 per rolling 24 h; the live deployment is set to 60 to protect the trial credit) the number politely declines instead of draining the Twilio balance. Check the balance any time with `pnpm balance`.
 - **Tested:** `pnpm test` runs 70 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
 
 ## Safety
