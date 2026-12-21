@@ -1,4 +1,4 @@
-# Devpost submission: copy/paste fields
+﻿# Devpost submission: copy/paste fields
 
 > Updated Dec 21, 2026. Still to do before submitting: paste the YouTube link (Video section), re-test the phone number and browser link on the final deploy, and only mention experimental features (ambience, talk-over, voice-aware panic, auto language) if you have tried them on a live call.
 
@@ -82,7 +82,7 @@ twilio, conversationrelay, twilio-voice-sdk, groq, nextjs, vercel, neon, postgre
 - Phone number for judges: +1 (656) 259-8412
 
 ## Video
-https://youtu.be/qz5Fl9texb4  (2:15, live call from the first seconds; calm vs rushed dispatcher on the same caller; dispatcher voice is synthetic TTS, labelled on screen)
+https://youtu.be/JOioFk67n0k  (2:37, live call from the first seconds; real phone footage of the call coming in; calm vs rushed dispatcher on the same caller; dispatcher voice is synthetic TTS, labelled on screen)
 
 ---
 
