@@ -17,15 +17,33 @@ function effort(model: string) {
   return model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : { reasoning_effort: "none" };
 }
 
+// Per-attempt wait for Groq's response headers. A hung model must not leave the
+// caller in dead air: after this, we abort and fall through to the next model.
+const FIRST_BYTE_MS = Number(process.env.GROQ_TIMEOUT_MS || 4000);
+
 async function post(body: Record<string, unknown>, primary: string, signal?: AbortSignal) {
   let lastErr = "";
   for (const model of chain(primary)) {
-    const res = await fetch(URL, {
-      method: "POST",
-      signal,
-      headers: { Authorization: `Bearer ${env.groqKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ ...body, model, ...effort(model) }),
-    });
+    if (signal?.aborted) throw new Error("Groq: aborted");
+    const timer = new AbortController();
+    const timeout = setTimeout(() => timer.abort(), FIRST_BYTE_MS);
+    const combined = signal ? AbortSignal.any([signal, timer.signal]) : timer.signal;
+    let res: Response;
+    try {
+      res = await fetch(URL, {
+        method: "POST",
+        signal: combined,
+        headers: { Authorization: `Bearer ${env.groqKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, model, ...effort(model) }),
+      });
+    } catch (err) {
+      clearTimeout(timeout);
+      if (signal?.aborted) throw err; // the caller cancelled: don't retry
+      lastErr = `Groq ${timer.signal.aborted ? `timeout after ${FIRST_BYTE_MS}ms` : "network error"} (${model})`;
+      console.warn(`groq: ${lastErr}, trying next model`);
+      continue;
+    }
+    clearTimeout(timeout); // headers arrived; let the stream run
     if (res.ok) return res;
     lastErr = `Groq ${res.status} (${model}): ${await res.text().catch(() => "")}`;
     if (res.status !== 429 && res.status < 500) break; // real error: don't mask it

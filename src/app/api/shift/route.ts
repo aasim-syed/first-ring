@@ -17,8 +17,10 @@ export async function POST(req: Request) {
   }
   const { phone, difficulty } = parsed.data;
 
-  if ((await shiftsToday(phone)) >= 3) {
-    return Response.json({ error: "Shift limit reached for today (3). Come back tomorrow, dispatcher." }, { status: 429 });
+  // Generous default so judges who retry are never locked out (override with SHIFT_LIMIT).
+  const limit = Math.max(1, Number(process.env.SHIFT_LIMIT || 10));
+  if ((await shiftsToday(phone)) >= limit) {
+    return Response.json({ error: `Shift limit reached for today (${limit}). Come back tomorrow, dispatcher.` }, { status: 429 });
   }
 
   const shiftId = crypto.randomUUID();

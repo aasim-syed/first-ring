@@ -124,12 +124,12 @@ Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (p
 ## Reliability
 - **Latency is visible:** the dispatch board shows the live median and p95 time to the caller's first words, measured per turn.
 - **No dead air:** if the model is down or rate-limited the caller says *"Sorry... the line is breaking up... can you say that again?"* and the call continues. Groq also falls back across models automatically.
-- **Tested:** `pnpm test` runs 26 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
+- **Tested:** `pnpm test` runs 68 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
 
 ## Safety
 - Every call opens with a spoken training-simulation disclaimer.
 - If a caller indicates a **real** emergency, the character drops immediately and tells them to hang up and dial their local emergency number. A hard-coded phrase check runs *before* any model call, so this works even when the LLM is down.
-- Rate limits: 3 shifts per phone per day, about 4.5-minute call cap.
+- Rate limits: 10 shifts per phone per day (`SHIFT_LIMIT`), about 4.5-minute call cap.
 
 ## License
 MIT
