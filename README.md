@@ -2,7 +2,7 @@
 
 **AI callers that train the people who answer 911.**
 
-Start a shift and your real phone rings. On the line is an AI caller in crisis: a husband whose wife stopped breathing, a confused 81-year-old in a kitchen fire, a shaken driver at a highway crash, a 9-year-old whispering from a closet during a break-in, a woman who can only pretend to order a pizza, a man whose mother-in-law may be having a stroke. Pick **Easy, Normal or Hard** to change how fast they panic and calm down. Their **panic reacts to *how* you speak**. Stay calm and they focus; rush them and they fall apart. A live 3D dispatch board fills in as you work the call, and an AI supervisor texts you a debrief when you hang up.
+Your phone rings. On the line is an AI caller in crisis, and you are the dispatcher. Stay calm and they focus; rush them and they fall apart. Their **panic reacts to *how* you speak**. A live dispatch board fills in as you work the call, and an AI supervisor grades it when you hang up.
 
 [![CI](https://github.com/aasim-syed/first-ring/actions/workflows/ci.yml/badge.svg)](https://github.com/aasim-syed/first-ring/actions/workflows/ci.yml) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Twilio ConversationRelay](https://img.shields.io/badge/Twilio-ConversationRelay-F22F46)
 
@@ -10,12 +10,25 @@ Start a shift and your real phone rings. On the line is an AI caller in crisis: 
 > ⚠️ Training simulation only. Not connected to any emergency service.
 
 ## Try it in 30 seconds
-- 🎬 **Watch the 2:43 demo:** <https://youtu.be/ebQAQ-SuRcY>
+- 🎬 **Demo video (2:43):** <https://youtu.be/ebQAQ-SuRcY>. A real Twilio call; the dispatcher voice in it is a scripted test, labelled on screen.
 - 📞 **Call +1 (656) 259-8412** and answer as the 911 dispatcher, or
-- 🌐 **Take the call in your browser** (no phone, any country): <https://first-ring-theta.vercel.app/practice>
+- 🌐 **Take the call in your browser** (no phone, any country, no login): <https://first-ring-theta.vercel.app/practice>
+- 🧑‍⚖️ **Judges:** a 90-second test guide that maps each criterion to where you can see it: <https://first-ring-theta.vercel.app/judges>
 - Open with: *"911, what's the address of your emergency?"* Calm, one-at-a-time questions lower the caller's panic; rushing raises it.
 
 **Built during the hackathon period.** The first commit is Dec 13, 2026 (after the Dec 1 start). The project starts from the stock Create Next App template; everything else (engine, scenarios, Twilio voice stack, dispatch board, debrief) was written for this submission. Third-party code is limited to the libraries in `package.json`.
+
+## The callers
+| Caller | Situation | What makes it hard |
+|---|---|---|
+| Frank, 58 | Wife isn't breathing | Get the address, then coach CPR; the scene worsens mid-call |
+| Harold, 81 | Kitchen fire | Can't remember his house number; find it through landmarks |
+| Jess, 24 | Highway crash | Gives the wrong mile marker first; won't mention the fuel leak unless asked |
+| Maya, 9 | Break-in, hiding in a closet | Whispers; goes silent if you're loud or ask several things at once |
+| Dana | Domestic violence | Can only pretend to order a pizza; only calm yes/no questions get real answers |
+| Tariq, 34 | Possible stroke | Gives a wrong house number and corrects it only when you read it back |
+
+Easy, Normal or Hard changes how fast they panic and calm down. An opt-in seventh caller (Noor) answers on a keypad whose keys are read aloud.
 
 ## See it in action
 
@@ -33,7 +46,6 @@ Dispatcher training leans on experienced staff role-playing callers. Sim911 (AAA
 ## How it works
 
 ![First Ring architecture](docs/architecture.png)
-
 
 ```
 Phone ⇄ Twilio number ── TwiML <Connect><ConversationRelay> ──► wss://…/api/relay  (Vercel Function, WebSocket)
@@ -54,27 +66,63 @@ Phone ⇄ Twilio number ── TwiML <Connect><ConversationRelay> ──► wss:
 
 **The engine owns the truth, the LLM owns the acting.** The caller model only ever sees facts the dispatcher has actually asked for, so it can't make up an address or reveal a hazard early, and scoring is fair.
 
-**Twilio features used:** ConversationRelay (real-time voice), outbound calls (shift mode), status callbacks, `<Connect action>` hand-back, DTMF, a `<Gather>` speech fallback, the Voice JS SDK (browser calling) and an *optional* SMS debrief (`SEND_SMS=1`; off on trial accounts).
+**Panic is a rule, not a vibe.** Each turn the tone is classified (calm −7, empathetic −10, neutral −2, rushed +7, harsh +14, scaled by difficulty). Talking over the caller costs Listening points (3 of the 100).
 
-## Stack (all free tiers)
+**Twilio features used:** ConversationRelay (real-time voice, barge-in), outbound calls (shift mode), status callbacks, `<Connect action>` hand-back, DTMF, a `<Gather>` speech fallback, the Voice JS SDK (browser calling), webhook signature validation, and an *optional* SMS debrief (`SEND_SMS=1`; off on trial accounts).
+
+## What's in the app
+- **Live dispatch board:** transcript, 3D city with the caller's pin, live panic curve, a facts-and-instructions checklist, and the measured median and p95 reply time.
+- **AI supervisor debrief:** time to location, hazards asked, instructions given, caller control and listening, with coaching notes.
+- **Call transfer:** hand the call to EMS, fire or police; the receiving unit asks for a handoff summary and the key facts you brief are scored as a bonus.
+- **Hang-up and call-back:** a caller left at near-max panic for two turns hangs up and rings back once, angrier, remembering what you'd learned.
+- **Silence handling** (`SILENCE_SEC`, default 9): go quiet and the caller asks "are you there?", gets more panicked, and hangs up after three nudges.
+- **Text-only mode:** type instead of speaking; same engine and scoring.
+
+### For trainers
+- **Trainer dashboard** (`/trainer`): create a team code; trainees join with a nickname; a private link shows each trainee's scores, trend and weakest skill.
+- **Scenario creator** (`/create`): describe a caller in plain English and the app drafts the whole scenario (facts, panic gates, timed events, scoring). `src/lib/creator.ts` validates every draft (ids, ranges, required address, no contact details), so the model can't break the engine. Trainees open a share link (`/practice?c=<id>`) and never see the answers.
+- **Weak-spot coaching:** the practice page suggests the caller that trains your weakest skill.
+
+### Reasons to come back
+- **Daily challenge** (`/daily`): everyone gets the same caller at hard difficulty each UTC day, three attempts, nickname leaderboard.
+- **Best calls** (`/best`): trainees can opt in to publish a finished browser call (no phone numbers) so others can replay it.
+- **Streaks and badges:** an anonymous per-browser id (no phone number) tracks a UTC-day streak and 16 badges.
+
+## Reliability
+- **Latency is visible:** the dispatch board and `/status` show the measured median and p95 time to the caller's first words, per turn.
+- **No dead air:** each model attempt has a first-byte timeout (`GROQ_TIMEOUT_MS`, default 4000) and falls through to the next of three Groq models. If all fail, the caller says *"Sorry... the line is breaking up... can you say that again?"* and the call continues.
+- **Optional second LLM provider:** set `FALLBACK_LLM_URL`, `FALLBACK_LLM_KEY` and `FALLBACK_LLM_MODEL` (any OpenAI-compatible endpoint) and it is tried after all Groq models fail.
+- **Spend guard:** past `DAILY_CALL_CAP` (default 400 per rolling 24 h) the number politely declines instead of draining the Twilio balance. Check the balance any time with `pnpm balance`.
+- **Tested:** `pnpm test` runs 70 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
+
+## Safety
+- Every call opens with a spoken training-simulation disclaimer.
+- If a caller indicates a **real** emergency, the character drops immediately and tells them to hang up and dial their local emergency number. A hard-coded phrase check runs *before* any model call, so this works even when the LLM is down.
+- Webhooks reject requests without a valid Twilio signature (403).
+- Rate limits: 10 shifts per phone per day (`SHIFT_LIMIT`), about 4.5-minute call cap.
+
+## Stack
 
 | | |
 |---|---|
 | Voice | Twilio ConversationRelay (or `<Gather>` fallback on trial accounts) |
-| LLM | Groq `qwen3.8-27b` (OpenAI-compatible, very low latency), with automatic model fallback |
+| LLM | Groq `qwen3.8-27b` (OpenAI-compatible), automatic model fallback |
 | App + WebSockets | Next.js 16 on Vercel (Fluid Compute WebSockets) |
 | DB | Neon Postgres |
-| UI | shadcn/ui, Tailwind v4, react-three-fiber, motion; 3Blue1Brown-inspired |
+| UI | shadcn/ui, Tailwind v4, react-three-fiber, motion |
 
 ## Run it
 
 ```bash
 pnpm install
 cp .env.example .env.local      # fill in keys (see comments inside)
-pnpm db:migrate                 # create tables in Neon
+pnpm db:migrate                 # create tables in Neon (safe to re-run)
 pnpm check                      # verifies Groq, Neon, Twilio
 pnpm dev                        # http://localhost:3000  (try /call/demo)
+pnpm test                       # 70 tests
 ```
+
+Run `pnpm db:migrate` **before** deploying a version that adds tables or columns.
 
 ### Deploy
 
@@ -87,57 +135,18 @@ vercel --prod
 Then in the Twilio console → Phone Numbers → your number → **A call comes in**: Webhook `https://<your-app>/api/voice` (HTTP POST).
 
 ### Voice modes
+- `VOICE_MODE=relay`: ConversationRelay, real-time streaming and barge-in. Needs a non-trial account.
 - `VOICE_MODE=gather`: works on a **free Twilio trial** (calls only to verified numbers). Higher latency.
-- `VOICE_MODE=relay`: ConversationRelay, real-time streaming + barge-in. Needs a non-trial account (use the hackathon credit code).
-
-### Auto language (optional)
-Set `AUTO_LANGUAGE=1` (ConversationRelay only). Deepgram `multi` speech-to-text tags each utterance with its language; when the dispatcher switches to Spanish, French, Hindi or German, the caller switches TTS and replies in that language, including the safety line. Off by default; place one test call before relying on it.
-
-### Making the call feel alive
-- **Silence handling** (`SILENCE_SEC`, default 9): go quiet and the caller asks "are you there?", gets more panicked, and hangs up after three nudges.
-- **Ambience** (`AMBIENCE=1`, experimental): short clips (smoke alarm, siren, crackling fire, wind) via ConversationRelay `play`; regenerate with `node scripts/sfx.mjs`.
-- **Talk-over** (`TALK_OVER=1`, experimental): a panicked caller cuts in when the dispatcher rambles, using partial transcripts.
-- **Best calls** (`/best`): trainees can opt in to publish a finished browser call (no phone numbers) so others can replay it. Run `pnpm db:migrate` once.
-
-- **Daily challenge** (`/daily`): everyone gets the same caller at hard difficulty each UTC day, three attempts, nickname leaderboard of best scores. Run `pnpm db:migrate` once.
-
-### Trainer tools, keypad callers, streaks
-
-- **Scenario creator** (`/create`): a trainer describes a caller in plain English and the app drafts the whole scenario (facts, panic gates, timed events, scoring). `src/lib/creator.ts` validates every draft (ids, ranges, required address, no contact details), so the model can't break the engine. Trainees open a share link (`/practice?c=<id>`) and never see the answers.
-- **Keypad caller** (Noor, opt-in): a caller who can't speak answers on a keypad whose keys are read aloud by TTS (1 yes, 2 no, 3 can't answer, or her house number digit by digit). The engine picks the keys deterministically, one answer per turn, and the board shows captions. Opt-in scenarios are never used for inbound calls, shifts or the daily.
-- **Streaks and badges**: an anonymous per-browser id (no phone number) tracks a UTC-day streak and 16 badges, shown on the debrief and on `/practice`.
-
-After pulling these features run `pnpm db:migrate` (adds `calls.player_id` and the `custom_scenarios` table) **before** deploying.
-
-### More training features
-
-- **Talk-over scoring**: interrupting a panicked caller mid-sentence is counted and costs "Listening" points (3 of the 100).
-- **Unreliable witness**: a caller can give a wrong detail first (Tariq's house number) and only correct it when you read it back to confirm; the wrong one doesn't score.
-- **Call transfer**: hand the call to EMS, fire or police; the receiving unit asks for a handoff summary and the key facts you brief are scored as a bonus.
-- **Hang-up and call-back**: a caller left at near-max panic for two turns hangs up and rings back once, angrier, remembering what you'd learned.
-- **Voice-aware panic** (experimental, `VOICE_AWARE=1`): Media Streams forks the dispatcher's audio to `/api/media`, which stores only loudness numbers; shouting or rushing raises panic. Untested on a live line, so try one call first.
-- **Text-only mode**: type instead of speaking (no microphone), same engine and scoring.
-- **Weak-spot coaching**: the practice page suggests the caller that trains your weakest skill.
-- **Trainer dashboard** (`/trainer`): create a team code; trainees join with a nickname; a private link shows each trainee's scores, trend and weakest skill.
-
-Check your Twilio balance any time with `pnpm balance` (exits 1 below `BALANCE_WARN`, default $5).
 
 ### Local dev with ConversationRelay
 Vercel's WebSocket upgrade only runs on Vercel. Locally, run `pnpm dev:relay` (port 8081), expose it and the app with a tunnel (e.g. `cloudflared tunnel --url http://localhost:8081`), and set `RELAY_WS_URL` + `PUBLIC_BASE_URL`.
 
-## Reliability
-- **Latency is visible:** the dispatch board shows the live median and p95 time to the caller's first words, measured per turn.
-- **No dead air:** if the model is down or rate-limited the caller says *"Sorry... the line is breaking up... can you say that again?"* and the call continues. Groq also falls back across models automatically.
-- **Tested:** `pnpm test` runs 70 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
-
-- **Second LLM provider (optional):** set `FALLBACK_LLM_URL`, `FALLBACK_LLM_KEY` and `FALLBACK_LLM_MODEL` (any OpenAI-compatible endpoint) and it is tried after all Groq models fail, so a key-wide rate limit doesn't end the call.
-- **Spend guard:** past `DAILY_CALL_CAP` (default 400 per rolling 24 h) the number politely declines instead of draining the Twilio balance.
-- **Live numbers:** `/status` shows calls, graded calls and the measured median and p95 reply time from real turns. `/judges` is a 90-second test guide that maps each judging criterion to where it can be seen.
-
-## Safety
-- Every call opens with a spoken training-simulation disclaimer.
-- If a caller indicates a **real** emergency, the character drops immediately and tells them to hang up and dial their local emergency number. A hard-coded phrase check runs *before* any model call, so this works even when the LLM is down.
-- Rate limits: 10 shifts per phone per day (`SHIFT_LIMIT`), about 4.5-minute call cap.
+### Experimental features (all off by default)
+Try one live call before relying on any of these.
+- **Auto language** (`AUTO_LANGUAGE=1`, ConversationRelay only): Deepgram `multi` speech-to-text tags each utterance; when the dispatcher switches to Spanish, French, Hindi or German, the caller switches TTS and replies in that language, including the safety line.
+- **Ambience** (`AMBIENCE=1`): short clips (smoke alarm, siren, crackling fire, wind) via ConversationRelay `play`; regenerate with `node scripts/sfx.mjs`.
+- **Talk-over** (`TALK_OVER=1`): a panicked caller cuts in when the dispatcher rambles, using partial transcripts.
+- **Voice-aware panic** (`VOICE_AWARE=1`): Media Streams forks the dispatcher's audio to `/api/media`, which stores only loudness numbers; shouting or rushing raises panic.
 
 ## License
 MIT
