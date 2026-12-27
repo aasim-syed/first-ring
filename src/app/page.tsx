@@ -100,7 +100,7 @@ export default function Home() {
           {[
             { n: "01", title: "Your phone rings", body: "A real call to your real phone. Answer: “911, what's the address of your emergency?”" },
             { n: "02", title: "Work the call", body: "Callers only give facts when you ask the right way. Rush them and they fall apart. Calm them and they focus." },
-            { n: "03", title: "Get your debrief", body: "Hang up and your score arrives by text, with a full breakdown on the live dispatch board." },
+            { n: "03", title: "Get your debrief", body: "Hang up and your score appears on the live dispatch board, with a full breakdown." },
           ].map((s) => (
             <Card key={s.n} className="bg-card/60 backdrop-blur">
               <CardHeader>

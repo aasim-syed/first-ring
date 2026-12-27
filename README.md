@@ -18,6 +18,15 @@ Your phone rings. On the line is an AI caller in crisis, and you are the dispatc
 
 **Built during the hackathon period.** The first commit is Dec 13, 2026 (after the Dec 1 start). The project starts from the stock Create Next App template; everything else (engine, scenarios, Twilio voice stack, dispatch board, debrief) was written for this submission. Third-party code is limited to the libraries in `package.json`.
 
+## For judges: where to see each criterion
+| Criterion | What to try | Where |
+|---|---|---|
+| Technological implementation | Talk over the caller and they stop. Watch the panic curve and measured reply times. | A live call, [`/status`](https://first-ring-theta.vercel.app/status), `src/app/api/relay` |
+| Design | Stay silent for 10 seconds, or ask several things at once. The caller reacts in character. | [`/practice`](https://first-ring-theta.vercel.app/practice) |
+| Potential impact | A team dashboard shows each trainee's weakest skill; trainers write scenarios in plain English. No dispatcher pilot yet. | [`/trainer`](https://first-ring-theta.vercel.app/trainer), [Why it matters](#why-it-matters) |
+| Innovation | Rush the caller, then stay calm. Panic follows how you speak, and facts unlock only when you ask. | [`/practice`](https://first-ring-theta.vercel.app/practice) |
+| Presentation | Video of calls to the live app, or a silent replay with no microphone. | [Video](https://youtu.be/zeO-eFGDuUs), [`/call/demo`](https://first-ring-theta.vercel.app/call/demo) |
+
 ## The callers
 | Caller | Situation | What makes it hard |
 |---|---|---|

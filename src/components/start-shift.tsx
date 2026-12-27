@@ -66,7 +66,7 @@ export function StartShift() {
           </button>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">3 calls · about 2 minutes each · we text you a debrief after each one.</p>
+      <p className="text-xs text-muted-foreground">3 calls · about 2 minutes each · your debrief appears here after each one.</p>
     </form>
   );
 }

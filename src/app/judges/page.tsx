@@ -8,7 +8,7 @@ const MAP: [string, string, string][] = [
   ["Design", "Go silent for 10 seconds (the caller asks \"are you there?\"), or say nothing useful and watch them react. Errors stay in character.", "/practice"],
   ["Potential Impact", "Trainers get a team dashboard with each trainee's weakest skill, and can write their own scenario in plain English.", "/trainer"],
   ["Innovation", "Rush the caller, then repeat calmly. Panic follows how you speak, and facts only unlock when you ask for them.", "/practice"],
-  ["Presentation", "The 2:43 demo video starts on a live call. A silent replay needs no microphone.", "/call/demo"],
+  ["Presentation", "The demo video starts on a live call. A silent replay needs no microphone.", "/call/demo"],
 ];
 
 export default function Judges() {

@@ -48,7 +48,7 @@ export async function POST(req: Request) {
     after(finalizeCall(callId).then(() => undefined));
     return twiml(
       (last ? say(last) : "") +
-        `<Pause length="1"/><Say voice="Polly.Joanna-Neural">Simulation complete. Your debrief is on its way by text message.</Say><Hangup/>`,
+        `<Pause length="1"/><Say voice="Polly.Joanna-Neural">Simulation complete. Your debrief is on the First Ring website.</Say><Hangup/>`,
     );
   }
 }
