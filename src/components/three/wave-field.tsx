@@ -8,9 +8,9 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
-const MANIM = ["#58c4dd", "#5cd0b3", "#83c167", "#f4d345", "#f0ac5f", "#fc6255"];
+const MANIM = ["#93bfae", "#93b7bd", "#a3bd97", "#d3c398", "#cca882", "#d8917f"];
 
-function Ribbon({ intensity, lines = 28 }: { intensity: number; lines?: number }) {
+function Ribbon({ intensity, lines = 9 }: { intensity: number; lines?: number }) {
   const group = useRef<THREE.Group>(null);
   const target = useRef(intensity);
   useEffect(() => {
@@ -62,9 +62,9 @@ function Ribbon({ intensity, lines = 28 }: { intensity: number; lines?: number }
         // Sum of harmonics, like a Fourier series; higher panic adds jagged high harmonics.
         const y =
           envelope *
-          (0.35 * Math.sin(x * 1.3 + time * 1.4 + phase) +
-            0.25 * a * Math.sin(x * 3.1 - time * 2.6 + phase * 2) +
-            0.18 * a * a * Math.sin(x * 7.3 + time * 5.2 + phase * 3) +
+          (0.35 * Math.sin(x * 1.3 + time * 0.5 + phase) +
+            0.25 * a * Math.sin(x * 3.1 - time * 0.9 + phase * 2) +
+            0.18 * a * a * Math.sin(x * 7.3 + time * 1.6 + phase * 3) +
             0.06 * Math.sin(x * 0.6 - time * 0.5)) *
           (0.6 + 1.6 * a);
         pos.setXYZ(i, x, y, z);
@@ -74,7 +74,7 @@ function Ribbon({ intensity, lines = 28 }: { intensity: number; lines?: number }
     });
 
     if (group.current) {
-      group.current.rotation.y = Math.sin(time * 0.15) * 0.25;
+      group.current.rotation.y = Math.sin(time * 0.05) * 0.25;
     }
   });
 
@@ -103,7 +103,7 @@ function Rings({ intensity }: { intensity: number }) {
       {[0, 1, 2, 3].map((i) => (
         <mesh key={i} ref={(el) => { refs.current[i] = el; }}>
           <ringGeometry args={[0.98, 1, 96]} />
-          <meshBasicMaterial color="#f4d345" transparent opacity={0.3} side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#93bfae" transparent opacity={0.3} side={THREE.DoubleSide} />
         </mesh>
       ))}
     </group>

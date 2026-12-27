@@ -43,7 +43,7 @@ async function Board({ params }: { params: Promise<{ token: string }> }) {
       ) : (
         <div className="overflow-x-auto rounded-lg border bg-card/70">
           <table className="w-full text-left text-sm">
-            <thead className="text-xs tracking-widest text-muted-foreground uppercase">
+            <thead className="text-xs text-muted-foreground">
               <tr>
                 {["Trainee", "Calls", "Avg", "Best", "Trend", "Last 12", "Needs work on", "Streak", "Badges"].map((h) => (
                   <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -83,11 +83,11 @@ async function Board({ params }: { params: Promise<{ token: string }> }) {
 
 export default function TeamDashboard(props: PageProps<"/trainer/[token]">) {
   return (
-    <main className="number-plane flex flex-1 flex-col">
+    <main className="calm-wash flex flex-1 flex-col">
       <div className="mx-auto w-full max-w-[1400px] px-4 pt-6 pb-16 sm:px-6">
         <div className="mb-6 flex items-center justify-between">
           <Link href="/" className="font-semibold tracking-tight">FIRST RING</Link>
-          <span className="text-xs tracking-widest text-muted-foreground uppercase">Trainer dashboard</span>
+          <span className="text-xs text-muted-foreground">Trainer dashboard</span>
         </div>
         <Suspense fallback={<p className="text-muted-foreground">Loading team…</p>}>
           <Board params={props.params} />

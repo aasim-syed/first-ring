@@ -47,7 +47,7 @@ export function ShiftView({ id }: { id: string }) {
     <div className="flex flex-1 flex-col">
       {/* Shift progress strip */}
       <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center gap-2 px-4 pt-4 sm:px-6">
-        <span className="mr-2 text-xs tracking-widest text-muted-foreground uppercase">Shift</span>
+        <span className="mr-2 text-xs text-muted-foreground">Shift</span>
         {Array.from({ length: shift.total }, (_, i) => {
           const c = shift.calls[i];
           return (
@@ -86,7 +86,7 @@ export function ShiftView({ id }: { id: string }) {
       ) : (
         <div className="relative m-auto flex flex-col items-center gap-3 py-16 text-center">
           <WaveField intensity={0.25} className="h-56 w-[min(90vw,520px)]" />
-          <PhoneIncoming className="size-6 animate-pulse text-m-yellow" />
+          <PhoneIncoming className="size-6 soft-pulse text-m-yellow" />
           <p className="text-lg">Stand by, dispatcher.</p>
           <p className="math text-muted-foreground">The next call is coming in…</p>
         </div>

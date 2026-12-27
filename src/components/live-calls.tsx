@@ -42,10 +42,7 @@ export function LiveCalls() {
           <Link key={r.id} href={`/call/${r.id}`} className="flex items-center justify-between rounded-lg px-3 py-2 transition-colors hover:bg-muted">
             <div className="flex items-center gap-3">
               {r.status === "live" ? (
-                <span className="relative flex size-2">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-m-red opacity-75" />
-                  <span className="relative inline-flex size-2 rounded-full bg-m-red" />
-                </span>
+                <span className="soft-pulse size-2 rounded-full bg-m-red" />
               ) : (
                 <span className="size-2 rounded-full bg-muted-foreground/40" />
               )}

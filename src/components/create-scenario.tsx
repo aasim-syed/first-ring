@@ -97,7 +97,7 @@ export function CreateScenario() {
             <p className="math text-base">“{s.caller.opening}”</p>
             <p className="text-muted-foreground">{s.caller.persona}</p>
             <section>
-              <h3 className="mb-1.5 text-xs font-medium tracking-widest text-muted-foreground uppercase">Facts the dispatcher must uncover</h3>
+              <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">Facts the dispatcher must uncover</h3>
               <ul className="flex flex-col gap-1.5">
                 {s.facts.map((f) => (
                   <li key={f.id} className="rounded-md border bg-background/60 px-3 py-2">
@@ -111,7 +111,7 @@ export function CreateScenario() {
               </ul>
             </section>
             <section>
-              <h3 className="mb-1.5 text-xs font-medium tracking-widest text-muted-foreground uppercase">Instructions to give</h3>
+              <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">Instructions to give</h3>
               <ul className="list-inside list-disc text-muted-foreground">
                 {s.instructions.map((i) => (
                   <li key={i.id}>{i.cue}</li>
@@ -120,7 +120,7 @@ export function CreateScenario() {
             </section>
             {s.events.length > 0 && (
               <section>
-                <h3 className="mb-1.5 text-xs font-medium tracking-widest text-muted-foreground uppercase">Mid-call events</h3>
+                <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">Mid-call events</h3>
                 <ul className="list-inside list-disc text-muted-foreground">
                   {s.events.map((e) => (
                     <li key={e.id}>

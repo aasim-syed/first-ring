@@ -46,21 +46,18 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
           <span className="text-muted-foreground">/</span>
           {live ? (
             <Badge className="gap-1.5 bg-m-red/15 text-m-red">
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-m-red opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-m-red" />
-              </span>
-              {view.status === "ringing" ? "RINGING" : "LIVE CALL"}
+              <span className="soft-pulse size-2 rounded-full bg-m-red" />
+              {view.status === "ringing" ? "Ringing" : "Live call"}
             </Badge>
           ) : (
-            <Badge variant="secondary" className="gap-1.5"><PhoneOff className="size-3" /> CALL ENDED</Badge>
+            <Badge variant="secondary" className="gap-1.5"><PhoneOff className="size-3" /> Call ended</Badge>
           )}
           {demo && <Badge variant="outline">Replay</Badge>}
           {view.difficulty && view.difficulty !== "normal" && (
             <Badge variant="outline" className="border-m-yellow/40 text-m-yellow capitalize">{view.difficulty}</Badge>
           )}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="text-sm text-muted-foreground">
             {s.caller.name}, {s.caller.age} · <span className="text-foreground">{incidentKnown ? s.incident : "Unknown incident"}</span>
           </span>
@@ -99,7 +96,7 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
         {/* Transcript */}
         <Card className="flex min-h-[420px] flex-col bg-card/70 lg:col-span-4">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium tracking-widest text-muted-foreground uppercase">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <Radio className="size-4" /> Live transcript
             </CardTitle>
           </CardHeader>
@@ -114,10 +111,11 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
                     <motion.div
                       key={t.id}
                       initial={{ opacity: 0, y: 8 }}
+                      transition={{ duration: 0.6, ease: "easeOut" }}
                       animate={{ opacity: 1, y: 0 }}
                       className={cn("flex flex-col gap-1", t.speaker === "dispatcher" ? "items-end" : "items-start")}
                     >
-                      <span className="text-[10px] tracking-widest text-muted-foreground uppercase">
+                      <span className="text-xs text-muted-foreground ">
                         {t.speaker === "dispatcher" ? "Dispatcher" : s.caller.name.split(" ")[0] + (s.mode === "dtmf" ? " · keypad" : "")}
                         {t.latency ? <span className="ml-2 font-mono normal-case">{t.latency}ms</span> : null}
                       </span>
@@ -147,12 +145,12 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
               <AnimatePresence mode="wait">
                 {address ? (
                   <motion.div key="addr" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="rounded-lg border border-m-red/40 bg-background/80 px-3 py-2 backdrop-blur">
-                    <p className="flex items-center gap-1.5 text-[10px] tracking-widest text-m-red uppercase"><MapPin className="size-3" /> Location locked · {address.at}s</p>
+                    <p className="flex items-center gap-1.5 text-xs text-m-red "><MapPin className="size-3" /> Location locked · {address.at}s</p>
                     <p className="math mt-0.5 text-base">{address.value}</p>
                   </motion.div>
                 ) : (
                   <motion.div key="scan" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-lg border bg-background/70 px-3 py-2 backdrop-blur">
-                    <p className="text-[10px] tracking-widest text-m-yellow uppercase">Locating caller…</p>
+                    <p className="text-xs text-m-yellow ">Locating caller…</p>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -168,10 +166,10 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
         {/* Panic + checklist */}
         <div className="flex flex-col gap-4 lg:col-span-3">
           <Card className="relative overflow-hidden bg-card/70">
-            <WaveField intensity={view.panic / 100} rings={false} className="pointer-events-none absolute inset-0 opacity-30" />
+            <WaveField intensity={view.panic / 100} rings={false} className="pointer-events-none absolute inset-0 opacity-15" />
             <CardContent className="relative py-6 text-center">
-              <p className="text-[10px] tracking-widest text-muted-foreground uppercase">Caller panic</p>
-              <motion.p key={view.panic} initial={{ scale: 1.15 }} animate={{ scale: 1 }} className={cn("font-mono text-6xl font-semibold tabular-nums", panicColor(view.panic))}>
+              <p className="text-xs text-muted-foreground ">Caller panic</p>
+              <motion.p key={view.panic} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, ease: "easeOut" }} className={cn("font-mono text-6xl font-semibold tabular-nums", panicColor(view.panic))}>
                 {view.panic}
               </motion.p>
               <p className="math text-sm text-muted-foreground">
@@ -182,7 +180,7 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
 
           <Card className="flex-1 bg-card/70">
             <CardHeader className="pb-1">
-              <CardTitle className="text-sm font-medium tracking-widest text-muted-foreground uppercase">Call checklist</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Call checklist</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-1.5">
               {s.facts.filter((f) => f.critical || revealedIds.has(f.id)).map((f) => {
@@ -197,7 +195,7 @@ export function DispatchBoard({ view, demo = false }: { view: CallView; demo?: b
                   </motion.div>
                 );
               })}
-              <p className="mt-2 text-[10px] tracking-widest text-muted-foreground uppercase">Instructions</p>
+              <p className="mt-2 text-xs text-muted-foreground ">Instructions</p>
               {s.instructions.map((i) => {
                 const done = view.given.includes(i.id);
                 return (

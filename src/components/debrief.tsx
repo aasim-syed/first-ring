@@ -50,7 +50,7 @@ export function Debrief({ debrief, callerName, shareId }: { debrief: D; callerNa
     <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", damping: 20 }}>
       <Card className="border-m-blue/30 bg-card/90">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm font-medium tracking-widest text-muted-foreground uppercase">
+          <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
             <Award className="size-4 text-m-yellow" /> Supervisor debrief · {callerName}
             {shareId && (
               <Button size="sm" variant="outline" className="ml-auto normal-case tracking-normal" onClick={copyLink}>

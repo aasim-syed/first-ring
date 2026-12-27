@@ -3,7 +3,7 @@ import { ArrowRight, Baby, Brain, Car, Flame, HeartPulse, Keyboard, Phone, Radio
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { WaveField } from "@/components/three/lazy";
+import { Breathing } from "@/components/breathing";
 import { StartShift } from "@/components/start-shift";
 import { LiveCalls } from "@/components/live-calls";
 import { SCENARIOS } from "@/lib/scenarios";
@@ -22,21 +22,18 @@ export default function Home() {
   const phone = process.env.NEXT_PUBLIC_TWILIO_PHONE_DISPLAY;
   return (
     <main className="relative flex-1 overflow-hidden">
-      <div className="number-plane pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
+      <div className="calm-wash pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
 
       {/* Nav */}
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-          <span className="relative flex size-2.5">
-            <span className="absolute inline-flex size-full animate-ping rounded-full bg-m-red opacity-75" />
-            <span className="relative inline-flex size-2.5 rounded-full bg-m-red" />
-          </span>
+        <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
+          <span className="soft-pulse size-2.5 rounded-full bg-m-red" />
           FIRST RING
         </Link>
         <nav className="flex items-center gap-1">
           <Button variant="ghost" size="sm" render={<Link href="/call/demo" />}>Watch a demo call</Button>
           <Button variant="ghost" size="sm" render={<Link href="/trainer" />}>For trainers</Button>
-          <Button variant="ghost" size="sm" render={<a href="https://github.com/aasim-syed/first-ring" target="_blank" rel="noreferrer" />}>GitHub</Button>
+          <Button variant="ghost" size="sm" className="hidden sm:inline-flex" render={<a href="https://github.com/aasim-syed/first-ring" target="_blank" rel="noreferrer" />}>GitHub</Button>
         </nav>
       </header>
 
@@ -48,7 +45,7 @@ export default function Home() {
           </Badge>
           <h1 className="text-4xl leading-[1.05] font-semibold tracking-tight sm:text-6xl">
             The call you train for{" "}
-            <span className="math font-normal text-m-yellow">before</span> it&apos;s real.
+            <span className="math font-normal text-primary">before</span> it&apos;s real.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-muted-foreground">
             Start a shift and your phone rings. On the line: an AI caller in crisis whose panic reacts to{" "}
@@ -57,10 +54,7 @@ export default function Home() {
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Button size="lg" className="h-12 gap-2 px-5 text-base" render={<Link href="/practice" />}>
-              <span className="relative flex size-2.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-foreground opacity-60" />
-                <span className="relative inline-flex size-2.5 rounded-full bg-primary-foreground" />
-              </span>
+              <span className="soft-pulse size-2.5 rounded-full bg-primary-foreground" />
               <Phone /> Take a call now
             </Button>
             <Button size="lg" variant="outline" className="h-12 px-5 text-base" render={<Link href="/call/demo" />}>
@@ -88,14 +82,12 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="relative aspect-[4/3] w-full">
-          <WaveField intensity={0.55} className="absolute inset-0" />
-        </div>
+        <Breathing />
       </section>
 
       {/* How it works */}
       <section className="relative z-10 mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-        <h2 className="mb-6 text-sm font-medium tracking-widest text-muted-foreground uppercase">How a shift works</h2>
+        <h2 className="mb-6 text-sm font-medium text-muted-foreground">How a shift works</h2>
         <div className="grid gap-4 md:grid-cols-3">
           {[
             { n: "01", title: "Your phone rings", body: "A real call to your real phone. Answer: “911, what's the address of your emergency?”" },
@@ -115,7 +107,7 @@ export default function Home() {
 
       {/* Callers */}
       <section className="relative z-10 mx-auto max-w-6xl px-4 pb-16 sm:px-6">
-        <h2 className="mb-6 text-sm font-medium tracking-widest text-muted-foreground uppercase">Tonight&apos;s callers</h2>
+        <h2 className="mb-6 text-sm font-medium text-muted-foreground">Tonight&apos;s callers</h2>
         <div className="grid gap-4 md:grid-cols-3">
           {SCENARIOS.map((s) => (
             <Card key={s.id} className="group bg-card/60 transition-colors hover:border-m-blue/40">

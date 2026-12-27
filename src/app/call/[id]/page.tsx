@@ -11,7 +11,7 @@ async function Board({ params }: { params: Promise<{ id: string }> }) {
 
 export default function CallPage(props: PageProps<"/call/[id]">) {
   return (
-    <main className="number-plane flex flex-1 flex-col">
+    <main className="calm-wash flex flex-1 flex-col">
       <Suspense fallback={<p className="math m-auto text-muted-foreground">Patching you into the dispatch board…</p>}>
         <Board params={props.params} />
       </Suspense>

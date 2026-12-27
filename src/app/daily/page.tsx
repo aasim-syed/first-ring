@@ -49,7 +49,7 @@ async function Content() {
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <BrowserCall daily />
         <aside>
-          <h2 className="mb-3 text-sm font-medium tracking-widest text-muted-foreground uppercase">Today&apos;s top scores</h2>
+          <h2 className="mb-3 text-sm font-medium text-muted-foreground">Today&apos;s top scores</h2>
           <Board keyDay={key} />
         </aside>
       </div>
@@ -59,11 +59,11 @@ async function Content() {
 
 export default function DailyPage() {
   return (
-    <main className="number-plane flex flex-1 flex-col">
+    <main className="calm-wash flex flex-1 flex-col">
       <div className="mx-auto w-full max-w-[1400px] px-4 pt-6 pb-16 sm:px-6">
         <div className="mb-6 flex items-center justify-between">
           <Link href="/" className="font-semibold tracking-tight">FIRST RING</Link>
-          <span className="text-xs tracking-widest text-muted-foreground uppercase">Training simulation</span>
+          <span className="text-xs text-muted-foreground">Training simulation</span>
         </div>
         <Suspense fallback={<p className="text-muted-foreground">Loading today&apos;s challenge…</p>}>
           <Content />

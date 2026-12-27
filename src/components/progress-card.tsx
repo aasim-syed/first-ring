@@ -61,7 +61,9 @@ export function ProgressCard() {
             </span>
           </p>
         )}
-        <ul className="flex flex-wrap gap-1.5" aria-label="Badges">
+        <details>
+          <summary className="cursor-pointer text-sm text-muted-foreground">Show badges</summary>
+          <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Badges">
           {BADGES.map((b) => {
             const has = earned.has(b.id);
             return (
@@ -79,6 +81,7 @@ export function ProgressCard() {
             );
           })}
         </ul>
+        </details>
       </CardContent>
     </Card>
   );

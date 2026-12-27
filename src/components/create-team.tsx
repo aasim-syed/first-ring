@@ -43,12 +43,12 @@ export function CreateTeam() {
       <Card className="max-w-2xl border-m-blue/30 bg-card/80">
         <CardContent className="flex flex-col gap-4 py-5 text-sm">
           <div>
-            <p className="text-xs tracking-widest text-muted-foreground uppercase">Team code for trainees</p>
+            <p className="text-xs text-muted-foreground">Team code for trainees</p>
             <p className="font-mono text-3xl tracking-widest">{made.code}</p>
             <Button size="sm" variant="outline" className="mt-2" onClick={() => copy(join, "Join link")}><Copy /> Copy join link</Button>
           </div>
           <div>
-            <p className="text-xs tracking-widest text-muted-foreground uppercase">Your private dashboard</p>
+            <p className="text-xs text-muted-foreground">Your private dashboard</p>
             <p className="text-muted-foreground">Anyone with this link can see your trainees&apos; scores. Bookmark it; we can&apos;t recover it.</p>
             <div className="mt-2 flex gap-2">
               <Button size="sm" render={<Link href={dash} />}><Users /> Open dashboard</Button>

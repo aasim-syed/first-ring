@@ -8,7 +8,7 @@ async function Shift({ params }: { params: Promise<{ id: string }> }) {
 
 export default function ShiftPage(props: PageProps<"/shift/[id]">) {
   return (
-    <main className="number-plane flex flex-1 flex-col">
+    <main className="calm-wash flex flex-1 flex-col">
       <Suspense fallback={<p className="math m-auto text-muted-foreground">Starting your shift…</p>}>
         <Shift params={props.params} />
       </Suspense>

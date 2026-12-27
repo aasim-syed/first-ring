@@ -254,10 +254,7 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
         </div>
         <div>
           <Button size="lg" className="h-12 gap-2 px-5 text-base" onClick={() => answer()} disabled={(daily || !!team) && player.trim().length < 2}>
-            <span className="relative flex size-2.5">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-foreground opacity-60" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-primary-foreground" />
-            </span>
+            <span className="soft-pulse size-2.5 rounded-full bg-primary-foreground" />
             {textMode ? <Keyboard /> : <Phone />} {daily ? "Take today's challenge" : textMode ? "Start a text-only call" : "Answer a call in your browser"}
           </Button>
         </div>
@@ -276,10 +273,7 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
                 {phase === "connecting" ? (
                   <Loader2 className="size-5 animate-spin text-m-yellow" />
                 ) : phase === "live" ? (
-                  <span className="relative flex size-3">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-m-red opacity-75" />
-                    <span className="relative inline-flex size-3 rounded-full bg-m-red" />
-                  </span>
+                  <span className="soft-pulse size-3 rounded-full bg-m-red" />
                 ) : (
                   <PhoneOff className="size-5 text-muted-foreground" />
                 )}
@@ -320,7 +314,7 @@ export function BrowserCall({ daily = false }: { daily?: boolean }) {
         <Card className="border-m-red/50 bg-m-red/10">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-3">
             <span className="flex items-center gap-2 font-medium">
-              <Phone className="size-4 animate-pulse text-m-red" /> The caller is ringing back in {redial.sec}s…
+              <Phone className="size-4 soft-pulse text-m-red" /> The caller is ringing back in {redial.sec}s…
             </span>
             <span className="flex gap-2">
               <Button size="sm" onClick={() => setRedial((r) => r && { ...r, sec: 0 })}>Answer now</Button>

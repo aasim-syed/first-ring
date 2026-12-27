@@ -39,7 +39,7 @@ export function Replay({ view }: { view: CallView }) {
   return (
     <Card className="bg-card/70">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium tracking-widest text-muted-foreground uppercase">Call replay</CardTitle>
+        <CardTitle className="text-sm font-medium text-muted-foreground">Call replay</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-3">
