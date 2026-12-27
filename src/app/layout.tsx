@@ -16,10 +16,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`dark ${geistSans.variable} ${geistMono.variable} ${serif.variable} h-full antialiased`}>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${serif.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <Motion>{children}</Motion>
-        <Toaster theme="dark" position="top-center" />
+        <Toaster theme="light" position="top-center" />
       </body>
     </html>
   );

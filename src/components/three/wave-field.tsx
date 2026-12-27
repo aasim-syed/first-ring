@@ -8,7 +8,7 @@ import { Canvas, useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
-const MANIM = ["#93bfae", "#93b7bd", "#a3bd97", "#d3c398", "#cca882", "#d8917f"];
+const MANIM = ["#5d9b88", "#5a93a5", "#7a9e6c", "#b09443", "#b0804c", "#c0634f"];
 
 function Ribbon({ intensity, lines = 9 }: { intensity: number; lines?: number }) {
   const group = useRef<THREE.Group>(null);
@@ -103,7 +103,7 @@ function Rings({ intensity }: { intensity: number }) {
       {[0, 1, 2, 3].map((i) => (
         <mesh key={i} ref={(el) => { refs.current[i] = el; }}>
           <ringGeometry args={[0.98, 1, 96]} />
-          <meshBasicMaterial color="#93bfae" transparent opacity={0.3} side={THREE.DoubleSide} />
+          <meshBasicMaterial color="#5d9b88" transparent opacity={0.3} side={THREE.DoubleSide} />
         </mesh>
       ))}
     </group>

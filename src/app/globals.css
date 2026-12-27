@@ -4,44 +4,44 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  First Ring theme: quiet. Low-saturation blue-green surfaces, because saturation and warm reds raise
-  arousal (Wilms & Oberfeld 2018). Clay red is kept for what is actually urgent.
+  First Ring theme: quiet daylight. Light, low-saturation surfaces; muted text colours dark enough to read.
+  Saturated warm reds raise arousal (Wilms & Oberfeld 2018), so clay red is kept for what is urgent.
 */
 :root {
   --radius: 1rem;
 
-  --background: #111716;
-  --foreground: #dde1da;
-  --card: #161e1d;
-  --card-foreground: #dde1da;
-  --popover: #161e1d;
-  --popover-foreground: #dde1da;
-  --primary: #a3c4b3;
-  --primary-foreground: #10201a;
-  --secondary: #1d2726;
-  --secondary-foreground: #dde1da;
-  --muted: #1b2423;
-  --muted-foreground: #95a39e;
-  --accent: #222e2c;
-  --accent-foreground: #dde1da;
-  --destructive: #d8917f;
-  --border: #263231;
-  --input: #2b3937;
-  --ring: #a3c4b3;
+  --background: #f7f5ef;
+  --foreground: #2e3d3a;
+  --card: #fffdf9;
+  --card-foreground: #2e3d3a;
+  --popover: #fffdf9;
+  --popover-foreground: #2e3d3a;
+  --primary: #47796c;
+  --primary-foreground: #ffffff;
+  --secondary: #e9efea;
+  --secondary-foreground: #2e3d3a;
+  --muted: #eef1ec;
+  --muted-foreground: #5f706b;
+  --accent: #e4ede8;
+  --accent-foreground: #2e3d3a;
+  --destructive: #ad5140;
+  --border: #dde4de;
+  --input: #cfd9d2;
+  --ring: #47796c;
 
-  --chart-1: #93b7bd;
-  --chart-2: #a3bd97;
-  --chart-3: #d3c398;
-  --chart-4: #d8917f;
-  --chart-5: #a89db3;
+  --chart-1: #3d7285;
+  --chart-2: #53764a;
+  --chart-3: #83691f;
+  --chart-4: #ad5140;
+  --chart-5: #6f618a;
 
-  --m-blue: #93b7bd;
-  --m-teal: #93bfae;
-  --m-green: #a3bd97;
-  --m-yellow: #d3c398;
-  --m-gold: #cca882;
-  --m-red: #d8917f;
-  --m-purple: #a89db3;
+  --m-blue: #3d7285;
+  --m-teal: #3b7666;
+  --m-green: #53764a;
+  --m-yellow: #83691f;
+  --m-gold: #8f5f2e;
+  --m-red: #ad5140;
+  --m-purple: #6f618a;
 }
 
 @theme inline {
@@ -92,7 +92,7 @@
     @apply border-border outline-ring/50;
   }
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
   body {
     @apply bg-background text-foreground;
@@ -102,7 +102,7 @@
 
 /* A soft wash of light from above, in place of a grid */
 .calm-wash {
-  background-image: radial-gradient(120% 60% at 50% 0%, rgb(147 191 174 / 0.09), transparent 70%);
+  background-image: linear-gradient(180deg, rgb(178 211 226 / 0.45), rgb(178 211 226 / 0) 520px);
 }
 
 .math {

@@ -31,8 +31,8 @@ function Buildings({ target, found }: { target: number; found: boolean }) {
         return (
           <mesh key={i} position={[x, h / 2, z]}>
             <boxGeometry args={[0.72, h, 0.72]} />
-            <meshBasicMaterial color={isTarget ? "#33211d" : "#141d1d"} transparent opacity={0.9} />
-            <Edges color={isTarget ? "#d8917f" : "#7fa3a6"} threshold={15} />
+            <meshBasicMaterial color={isTarget ? "#f1d3ca" : "#eaf0ec"} transparent opacity={0.9} />
+            <Edges color={isTarget ? "#c0634f" : "#6f97a0"} threshold={15} />
           </mesh>
         );
       })}
@@ -51,7 +51,7 @@ function Scanner({ active }: { active: boolean }) {
   return (
     <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
       <ringGeometry args={[0.95, 1, 128]} />
-      <meshBasicMaterial color="#d3c398" transparent side={THREE.DoubleSide} />
+      <meshBasicMaterial color="#b09443" transparent side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -85,16 +85,16 @@ function Pin({ target, found }: { target: number; found: boolean }) {
       <group ref={g}>
         <mesh position={[0, 0.35, 0]}>
           <sphereGeometry args={[0.22, 24, 24]} />
-          <meshBasicMaterial color="#d8917f" />
+          <meshBasicMaterial color="#c0634f" />
         </mesh>
         <mesh position={[0, 0, 0]} rotation={[Math.PI, 0, 0]}>
           <coneGeometry args={[0.16, 0.5, 24]} />
-          <meshBasicMaterial color="#d8917f" />
+          <meshBasicMaterial color="#c0634f" />
         </mesh>
       </group>
       <mesh ref={pulse} rotation={[-Math.PI / 2, 0, 0]} position={[x, 0.03, z]}>
         <ringGeometry args={[0.85, 1, 64]} />
-        <meshBasicMaterial color="#d8917f" transparent side={THREE.DoubleSide} />
+        <meshBasicMaterial color="#c0634f" transparent side={THREE.DoubleSide} />
       </mesh>
     </>
   );
@@ -104,7 +104,7 @@ export default function CityBoard({ target, found, className }: { target: number
   return (
     <div className={className}>
       <Canvas camera={{ position: [9.5, 9, 9.5], fov: 38 }} dpr={[1, 2]} gl={{ alpha: true, antialias: true }}>
-        <gridHelper args={[12, 24, "#2a3a39", "#1c2827"]} />
+        <gridHelper args={[12, 24, "#c3d0ca", "#dbe3de"]} />
         <Buildings target={target} found={found} />
         <Scanner active={!found} />
         <Pin target={target} found={found} />
