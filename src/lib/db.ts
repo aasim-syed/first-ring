@@ -263,7 +263,7 @@ export async function callsLast24h(): Promise<number> {
 }
 
 /** Health numbers for /status: no phone numbers, no transcripts. */
-export async function healthStats(): Promise<{ calls24h: number; graded24h: number; latencies: number[] }> {
+export async function healthStats(): Promise<{ calls24h: number; graded24h: number; gradedAll: number; latencies: number[]; recent: boolean }> {
   const q = sql();
   const [c] = (await q`
     SELECT count(*)::int AS calls, count(score)::int AS graded
@@ -272,7 +272,16 @@ export async function healthStats(): Promise<{ calls24h: number; graded24h: numb
     SELECT latency_ms FROM turns
     WHERE speaker = 'caller' AND latency_ms IS NOT NULL AND created_at > now() - interval '24 hours'
     ORDER BY created_at DESC LIMIT 500`) as { latency_ms: number }[];
-  return { calls24h: c?.calls ?? 0, graded24h: c?.graded ?? 0, latencies: lat.map((r) => r.latency_ms) };
+  // A quiet day shouldn't look like a broken app: fall back to the most recent turns ever measured.
+  const recent = lat.length > 0;
+  const shown = recent
+    ? lat
+    : ((await q`
+        SELECT latency_ms FROM turns
+        WHERE speaker = 'caller' AND latency_ms IS NOT NULL
+        ORDER BY created_at DESC LIMIT 500`) as { latency_ms: number }[]);
+  const [all] = (await q`SELECT count(score)::int AS graded FROM calls`) as { graded: number }[];
+  return { calls24h: c?.calls ?? 0, graded24h: c?.graded ?? 0, gradedAll: all?.graded ?? 0, latencies: shown.map((r) => r.latency_ms), recent };
 }
 
 export async function browserCallsLastMinute(): Promise<number> {

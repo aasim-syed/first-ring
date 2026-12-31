@@ -18,7 +18,8 @@ async function Health() {
   const rows: [string, string][] = [
     ["Database", h ? "up" : "unreachable"],
     ["Calls in the last 24 h", h ? String(h.calls24h) : "n/a"],
-    ["Calls graded by the AI supervisor", h ? String(h.graded24h) : "n/a"],
+    ["Graded by the AI supervisor in the last 24 h", h ? String(h.graded24h) : "n/a"],
+    ["Graded by the AI supervisor, all time", h ? String(h.gradedAll) : "n/a"],
     ["Caller reply time, median", lat ? `${lat.median} ms` : "no data yet"],
     ["Caller reply time, p95", lat ? `${lat.p95} ms` : "no data yet"],
     ["Turns measured", lat ? String(lat.count) : "0"],
@@ -35,7 +36,8 @@ async function Health() {
       </dl>
       <p className="mt-4 text-sm text-muted-foreground">
         Reply time is measured per turn on the server, from the end of the dispatcher&apos;s sentence to the first words of the
-        caller&apos;s answer, over the last 24 hours (up to 500 turns). It excludes speech-to-text and phone-network delay.
+        caller&apos;s answer,{" "}
+        {h?.recent === false ? "over the most recent turns measured (none in the last 24 hours)" : "over the last 24 hours"} (up to 500 turns). It excludes speech-to-text and phone-network delay.
       </p>
     </>
   );
