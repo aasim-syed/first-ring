@@ -6,7 +6,7 @@ const URL = "https://api.groq.com/openai/v1/chat/completions";
 
 // Groq's free tier rate-limits PER MODEL (~7k input tokens/min). When the
 // primary model is busy, down, retired or refused, fall through to the next one.
-const FALLBACKS = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b"];
+const FALLBACKS = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 // Each model has its own free quota, so more of them means more calls before anything runs out.
 const GEMINI_EXTRAS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
 
