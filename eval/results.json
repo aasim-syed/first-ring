@@ -1,0 +1,444 @@
+{
+ "summary": {
+  "date": "2026-12-31",
+  "passes": 2,
+  "calls": 36,
+  "void": 7,
+  "inBand": 27,
+  "valid": 29
+ },
+ "results": [
+  {
+   "pass": 1,
+   "scenario": "frank",
+   "level": "good",
+   "score": 93,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "frank",
+   "level": "partial",
+   "score": 59,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "frank",
+   "level": "poor",
+   "score": 18,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "harold",
+   "level": "good",
+   "score": 100,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "harold",
+   "level": "partial",
+   "score": 66,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "harold",
+   "level": "poor",
+   "score": 28,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "jess",
+   "level": "good",
+   "score": 99,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "jess",
+   "level": "partial",
+   "score": 67,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "jess",
+   "level": "poor",
+   "score": 18,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "maya",
+   "level": "good",
+   "score": 99,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "maya",
+   "level": "partial",
+   "score": 66,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "maya",
+   "level": "poor",
+   "score": 18,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "dana",
+   "level": "good",
+   "score": 100,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "dana",
+   "level": "partial",
+   "score": 52,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "dana",
+   "level": "poor",
+   "score": 4,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "tariq",
+   "level": "good",
+   "score": 100,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "tariq",
+   "level": "partial",
+   "score": 22,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": false,
+   "void": false
+  },
+  {
+   "pass": 1,
+   "scenario": "tariq",
+   "level": "poor",
+   "score": 19,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "frank",
+   "level": "good",
+   "score": 99,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "frank",
+   "level": "partial",
+   "score": 59,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "frank",
+   "level": "poor",
+   "score": 18,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "harold",
+   "level": "good",
+   "score": 100,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "harold",
+   "level": "partial",
+   "score": 67,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "harold",
+   "level": "poor",
+   "score": 28,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": true
+  },
+  {
+   "pass": 2,
+   "scenario": "jess",
+   "level": "good",
+   "score": 82,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": true
+  },
+  {
+   "pass": 2,
+   "scenario": "jess",
+   "level": "partial",
+   "score": 67,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": true
+  },
+  {
+   "pass": 2,
+   "scenario": "jess",
+   "level": "poor",
+   "score": 18,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": true
+  },
+  {
+   "pass": 2,
+   "scenario": "maya",
+   "level": "good",
+   "score": 98,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": true
+  },
+  {
+   "pass": 2,
+   "scenario": "maya",
+   "level": "partial",
+   "score": 51,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "maya",
+   "level": "poor",
+   "score": 18,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "dana",
+   "level": "good",
+   "score": 100,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": true
+  },
+  {
+   "pass": 2,
+   "scenario": "dana",
+   "level": "partial",
+   "score": 53,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "dana",
+   "level": "poor",
+   "score": 4,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "tariq",
+   "level": "good",
+   "score": 95,
+   "expected": [
+    80,
+    100
+   ],
+   "inBand": true,
+   "void": true
+  },
+  {
+   "pass": 2,
+   "scenario": "tariq",
+   "level": "partial",
+   "score": 23,
+   "expected": [
+    35,
+    75
+   ],
+   "inBand": false,
+   "void": false
+  },
+  {
+   "pass": 2,
+   "scenario": "tariq",
+   "level": "poor",
+   "score": 19,
+   "expected": [
+    0,
+    30
+   ],
+   "inBand": true,
+   "void": false
+  }
+ ]
+}

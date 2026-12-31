@@ -21,7 +21,7 @@ Your phone rings. On the line is an AI caller in crisis, and you are the dispatc
 ## For judges: where to see each criterion
 | Criterion | What to try | Where |
 |---|---|---|
-| Technological implementation | Talk over the caller and they stop. Watch the panic curve and measured reply times. | A live call, [`/status`](https://first-ring-theta.vercel.app/status), `src/app/api/relay` |
+| Technological implementation | Talk over the caller and they stop. Watch the panic curve and measured reply times. | A live call, [`/status`](https://first-ring-theta.vercel.app/status), `src/app/api/relay`, [scoring test](docs/scoring-test.md) |
 | Design | Stay silent for 10 seconds, or ask several things at once. The caller reacts in character. | [`/practice`](https://first-ring-theta.vercel.app/practice) |
 | Potential impact | A team dashboard shows each trainee's weakest skill; trainers write scenarios in plain English. No dispatcher pilot yet. | [`/trainer`](https://first-ring-theta.vercel.app/trainer), [Why it matters](#why-it-matters) |
 | Innovation | Rush the caller, then stay calm. Panic follows how you speak, and facts unlock only when you ask. | [`/practice`](https://first-ring-theta.vercel.app/practice) |
