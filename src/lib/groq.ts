@@ -38,10 +38,17 @@ function effort(model: string) {
 // caller in dead air: after this, we abort and fall through to the next model.
 const FIRST_BYTE_MS = Number(process.env.GROQ_TIMEOUT_MS || 4000);
 
+// A model that says "retry after N seconds" is skipped until then (capped), so callers don't wait on it.
+const resting = new Map<string, number>();
+
 async function post(body: Record<string, unknown>, primary: string, signal?: AbortSignal) {
   let lastErr = "";
   for (const { url, key, model, extra } of chain(primary)) {
     if (signal?.aborted) throw new Error("Groq: aborted");
+    if ((resting.get(model) ?? 0) > Date.now()) {
+      lastErr ||= `Groq 429 (${model}): resting`;
+      continue;
+    }
     const timer = new AbortController();
     const timeout = setTimeout(() => timer.abort(), FIRST_BYTE_MS);
     const combined = signal ? AbortSignal.any([signal, timer.signal]) : timer.signal;
@@ -62,6 +69,8 @@ async function post(body: Record<string, unknown>, primary: string, signal?: Abo
     }
     clearTimeout(timeout); // headers arrived; let the stream run
     if (res.ok) return res;
+    const wait = Number(res.headers.get("retry-after"));
+    if (res.status === 429 && wait > 0) resting.set(model, Date.now() + Math.min(wait, 300) * 1000);
     lastErr = `Groq ${res.status} (${model}): ${await res.text().catch(() => "")}`;
     console.warn(`groq: ${model} returned ${res.status}, trying next model`);
   }

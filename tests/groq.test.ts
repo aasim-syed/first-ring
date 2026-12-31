@@ -81,3 +81,21 @@ test("a retired model or rejected key still reaches the next one", async () => {
     globalThis.fetch = real;
   }
 });
+
+test("a model that asked us to wait is skipped on the next request", async () => {
+  const { streamChat } = await import("../src/lib/groq");
+  const real = globalThis.fetch;
+  const models: string[] = [];
+  globalThis.fetch = ((_u: unknown, init: RequestInit) => {
+    models.push(JSON.parse(String(init.body)).model);
+    return Promise.resolve(models.length === 1 ? new Response("quota", { status: 429, headers: { "retry-after": "600" } }) : sse("ok"));
+  }) as typeof fetch;
+  try {
+    await streamChat([{ role: "user", content: "hi" }], () => {});
+    await streamChat([{ role: "user", content: "hi" }], () => {});
+    assert.equal(models.length, 3);
+    assert.notEqual(models[2], models[0]);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
