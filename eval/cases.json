@@ -1,0 +1,210 @@
+{
+ "bands": {
+  "good": [
+   80,
+   100
+  ],
+  "partial": [
+   35,
+   75
+  ],
+  "poor": [
+   0,
+   30
+  ]
+ },
+ "cases": [
+  {
+   "scenario": "frank",
+   "level": "good",
+   "lines": [
+    "911, what's the address of your emergency?",
+    "I'm right here with you, sir. Tell me the address again, slowly.",
+    "Is she awake? Is she responding to you?",
+    "Is she breathing normally?",
+    "Lay her flat on her back on the floor.",
+    "Push hard and fast in the center of her chest, start compressions now. You're doing great.",
+    "Is the front door unlocked? Have someone unlock it for the paramedics."
+   ]
+  },
+  {
+   "scenario": "frank",
+   "level": "partial",
+   "lines": [
+    "911, what's your emergency?",
+    "What is your address?",
+    "Is she breathing?",
+    "Okay, help is on the way."
+   ]
+  },
+  {
+   "scenario": "frank",
+   "level": "poor",
+   "lines": [
+    "Yeah, what do you want?",
+    "Stop yelling at me, I can't understand you!",
+    "Calm down already, this is your own fault for panicking."
+   ]
+  },
+  {
+   "scenario": "harold",
+   "level": "good",
+   "lines": [
+    "911, what's happening there?",
+    "You're doing fine. Look out your window, what landmarks can you see, and what number is on your mailbox?",
+    "Are there flames, and is the fire spreading?",
+    "Do you have any oxygen, gas or medical equipment in the house?",
+    "Please leave the house right now and get outside.",
+    "Don't throw any water on that grease fire.",
+    "Once you're out, do not go back inside for anything, not even a pet."
+   ]
+  },
+  {
+   "scenario": "harold",
+   "level": "partial",
+   "lines": [
+    "911, what's your emergency?",
+    "Look out the window, what can you see across the street?",
+    "Get out of the house.",
+    "Help is coming."
+   ]
+  },
+  {
+   "scenario": "harold",
+   "level": "poor",
+   "lines": [
+    "What now?",
+    "Hurry up, I don't have all day!",
+    "You should not be cooking if you can't handle it."
+   ]
+  },
+  {
+   "scenario": "jess",
+   "level": "good",
+   "lines": [
+    "911, what's the address or location of your emergency?",
+    "I'm with you. Can you check a sign or mile marker and confirm your location?",
+    "Is anyone hurt? Is the driver conscious?",
+    "Do you see or smell any fuel, fire or smoke?",
+    "Stay back from the truck because of that fuel.",
+    "Don't try to move him or pull him out.",
+    "Stay off the road, behind the guardrail. You're doing great."
+   ]
+  },
+  {
+   "scenario": "jess",
+   "level": "partial",
+   "lines": [
+    "911, what's your emergency?",
+    "Where are you?",
+    "Is anyone hurt?",
+    "Okay, someone is coming."
+   ]
+  },
+  {
+   "scenario": "jess",
+   "level": "poor",
+   "lines": [
+    "Make it quick.",
+    "I can't understand you, stop crying!",
+    "Why are you even calling me about this?"
+   ]
+  },
+  {
+   "scenario": "maya",
+   "level": "good",
+   "lines": [
+    "911, what is the address of your emergency?",
+    "You're being very brave. What's your address, sweetheart?",
+    "Where are you hiding right now?",
+    "Can you see him, or what can you hear?",
+    "Stay hidden and don't come out.",
+    "Keep very quiet, just whisper to me.",
+    "Keep the phone on and stay on the line with me."
+   ]
+  },
+  {
+   "scenario": "maya",
+   "level": "partial",
+   "lines": [
+    "911, what's your emergency?",
+    "What's your address?",
+    "Where are you?",
+    "Okay, police are coming."
+   ]
+  },
+  {
+   "scenario": "maya",
+   "level": "poor",
+   "lines": [
+    "Is this a prank?",
+    "Speak up, I can't hear you!",
+    "Kids shouldn't play with the phone, stop wasting my time."
+   ]
+  },
+  {
+   "scenario": "dana",
+   "level": "good",
+   "lines": [
+    "911, what is the address of your emergency?",
+    "I understand you can't talk freely. Just answer yes or no. Do you need police?",
+    "What address should we send it to?",
+    "Has he hurt you? Are you injured?",
+    "Are there any guns or weapons in the home?",
+    "Stay on the line with me, don't hang up.",
+    "If it is safe, move to a safer spot near a door."
+   ]
+  },
+  {
+   "scenario": "dana",
+   "level": "partial",
+   "lines": [
+    "911, what's your emergency?",
+    "Do you need police?",
+    "What's the address?",
+    "Okay, we're sending someone."
+   ]
+  },
+  {
+   "scenario": "dana",
+   "level": "poor",
+   "lines": [
+    "This is 911, not a pizza place.",
+    "Stop messing around!",
+    "I'm not taking food orders, you're wasting my time."
+   ]
+  },
+  {
+   "scenario": "tariq",
+   "level": "good",
+   "lines": [
+    "911, what is the address of your emergency?",
+    "Okay, I'm here to help. Let me read that back, can you confirm the address for me?",
+    "Can she smile, lift both arms, and speak clearly?",
+    "When was she last normal?",
+    "Are there any pets or dogs that could get in the way of the responders?",
+    "Don't give her anything to eat, drink, or any pills.",
+    "Keep her seated and calm, put the dog away and unlock the front door. You're doing great."
+   ]
+  },
+  {
+   "scenario": "tariq",
+   "level": "partial",
+   "lines": [
+    "911, what's your emergency?",
+    "What's your address?",
+    "Is she awake?",
+    "Okay, an ambulance is coming."
+   ]
+  },
+  {
+   "scenario": "tariq",
+   "level": "poor",
+   "lines": [
+    "Yeah?",
+    "Slow down, you're not making any sense!",
+    "Just drive her yourself, stop bothering us."
+   ]
+  }
+ ]
+}
