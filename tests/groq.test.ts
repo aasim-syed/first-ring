@@ -62,7 +62,7 @@ test("after Groq fails, an optional second provider answers", async () => {
   try {
     const out = await streamChat([{ role: "user", content: "hi" }], () => {});
     assert.equal(out, "backup");
-    assert.equal(urls.length, 4); // 3 Groq models, then the other provider
+    assert.equal(urls.length, 5); // 4 Groq models, then the other provider
   } finally {
     globalThis.fetch = real;
     delete process.env.FALLBACK_LLM_URL;

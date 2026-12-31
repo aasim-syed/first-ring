@@ -73,7 +73,7 @@ test("barge-in trims the caller's last line to what was heard", () => {
 // ---------------------------------------------------------------------------
 // Turn rules (applyRules): facts unlock, panic moves, no LLM involved.
 // ---------------------------------------------------------------------------
-import { applyRules, isRealEmergency, runTurn, FALLBACK_LINE, type Analysis } from "../src/lib/engine";
+import { applyRules, isRealEmergency, runTurn, type Analysis } from "../src/lib/engine";
 import { latencyStats } from "../src/lib/stats";
 import { signCallId, verifyCallId } from "../src/lib/twilio";
 
@@ -175,10 +175,10 @@ test("when the model is down the caller stays in character and the call continue
     const st = newState("frank");
     const tokens: string[] = [];
     const r = await runTurn(st, "911, what's your emergency?", (t) => tokens.push(t));
-    assert.equal(r.reply, FALLBACK_LINE);
-    assert.deepEqual(tokens, [FALLBACK_LINE]);
+    assert.equal(r.reply, getScenario("frank").caller.opening); // scripted, from the scenario itself
+    assert.deepEqual(tokens, [r.reply]);
     assert.equal(r.end, false);
-    assert.equal(st.history.at(-1)?.content, FALLBACK_LINE);
+    assert.equal(st.history.at(-1)?.content, r.reply);
   } finally {
     globalThis.fetch = realFetch;
     console.error = error;

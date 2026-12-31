@@ -2,6 +2,7 @@
 // Engine owns the truth (facts, panic, timing). The LLM owns the acting.
 
 import { DEFAULT_LANG, LANGUAGES, getLang } from "./languages";
+import { offlineAnalyse, offlineReply } from "./offline";
 import { jsonChat, streamChat, type ChatMessage } from "./groq";
 import { AGENCY_NAME, getScenario, scenarioOf, type Agency, type Fact, type Scenario } from "./scenarios";
 import { VOICE_DELTA, type VoiceBase, type VoiceCue } from "./voice-energy";
@@ -175,7 +176,7 @@ transfer: "ems", "fire" or "police" ONLY if the dispatcher is clearly handing/tr
     };
   } catch (err) {
     console.error("analyse failed", err);
-    return { asked: [], gave: [], tone: "neutral", repeated: false, real_emergency: isRealEmergency(utterance) };
+    return { ...offlineAnalyse(s, utterance), repeated: false, real_emergency: isRealEmergency(utterance) };
   }
 }
 
@@ -564,7 +565,19 @@ export async function runTurn(
   } catch (err) {
     // The model is down or rate-limited: stay in character, never go silent.
     console.error("caller model failed", err);
-    reply = getLang(state.lang).fallback;
+    // English callers answer from their scripted facts; other languages only have the "say again" line.
+    const newly = s.facts.filter((f) => plan.newlyRevealed.includes(f.id) || plan.corrections.includes(f.id));
+    reply =
+      state.lang && state.lang !== DEFAULT_LANG
+        ? getLang(state.lang).fallback
+        : offlineReply(s, {
+            first: state.turnCount === 0,
+            wrapUp: state.wrapUp,
+            revealed: newly,
+            said: newly.map((f) => shownValue(f, state)),
+            given: plan.newlyGiven.length > 0,
+            blocked: plan.blocked.length > 0,
+          });
     onToken?.(reply);
   }
   const clean = speakable(reply).trim() || getLang(state.lang).fallback;

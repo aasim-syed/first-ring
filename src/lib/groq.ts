@@ -6,7 +6,9 @@ const URL = "https://api.groq.com/openai/v1/chat/completions";
 
 // Groq's free tier rate-limits PER MODEL (~7k input tokens/min). When the
 // primary model is busy, down, retired or refused, fall through to the next one.
-const FALLBACKS = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+const FALLBACKS = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-safeguard-20b"];
+// Each model has its own free quota, so more of them means more calls before anything runs out.
+const GEMINI_EXTRAS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
 
 type Target = { url: string; key: string; model: string; extra: Record<string, unknown> };
 
@@ -20,7 +22,10 @@ function chain(primary: string): Target[] {
   // Optional last resort on a DIFFERENT provider (any OpenAI-compatible endpoint), so a Groq
   // key-wide rate limit or outage doesn't take every call down.
   const { FALLBACK_LLM_URL: url, FALLBACK_LLM_KEY: key, FALLBACK_LLM_MODEL: model } = process.env;
-  if (url && key && model) groq.push({ url, key, model, extra: {} });
+  if (url && key && model) {
+    const models = url.includes("generativelanguage.googleapis.com") ? [...new Set([model, ...GEMINI_EXTRAS])] : [model];
+    groq.push(...models.map((m) => ({ url, key, model: m, extra: {} })));
+  }
   return groq;
 }
 
