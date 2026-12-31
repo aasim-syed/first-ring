@@ -339,6 +339,40 @@ export function speakable(t: string): string {
   return t.replace(/\*[^*]*\*/g, "").replace(/[*_#`"]/g, "").replace(/\s+/g, " ");
 }
 
+// Some models occasionally speak their own planning ("We need to respond to the dispatcher...").
+const LEAK = /\bwe (need|have|should|must) to (respond|reply|stay|answer|ask|output|continue|keep)\b|\bwe should (respond|reply|stay|answer)\b|\bstay(ing)? in character\b|\(\s*note\b|\bthe (user|assistant) (says|said|asks|asked|is|wants)\b/i;
+
+/** Passes speech through one sentence at a time and drops everything from the first leaked sentence on. */
+export function leakFilter(emit: (t: string) => void) {
+  let buf = "";
+  let spoken = "";
+  let leaked = false;
+  const say = (part: string) => {
+    if (leaked || !part) return;
+    if (LEAK.test(part)) {
+      leaked = true;
+      return;
+    }
+    spoken += part;
+    emit(part);
+  };
+  return {
+    push(t: string) {
+      buf += t;
+      let m: RegExpMatchArray | null;
+      while ((m = buf.match(/^[\s\S]*?[.!?…)]+(?=[^.!?…)])/))) {
+        buf = buf.slice(m[0].length);
+        say(m[0]);
+      }
+    },
+    end() {
+      say(buf);
+      buf = "";
+      return spoken;
+    },
+  };
+}
+
 export const GUARD_LINE = LANGUAGES.en.guard;
 
 /** Said (in character) when the caller model fails mid-call, so the line never goes silent. */
@@ -513,16 +547,20 @@ export async function runTurn(
   let first = 0;
   let pending = "";
   let reply: string;
+  const filter = leakFilter((t) => onToken?.(t));
   try {
-    reply = await streamChat(buildMessages(s, state, plan), (tok) => {
+    await streamChat(buildMessages(s, state, plan), (tok) => {
       if (!first) first = Date.now();
       // Drop asterisk stage directions as they stream.
       pending += tok;
       if (pending.includes("*") && (pending.match(/\*/g)?.length ?? 0) % 2 === 1) return;
       const out = speakable(pending);
       pending = "";
-      if (out) onToken?.(out);
+      if (out) filter.push(out);
     });
+    reply = filter.end();
+    // Nothing usable came back: say the fallback line rather than leave dead air.
+    if (!reply.trim()) onToken?.(getLang(state.lang).fallback);
   } catch (err) {
     // The model is down or rate-limited: stay in character, never go silent.
     console.error("caller model failed", err);

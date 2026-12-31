@@ -2,7 +2,7 @@
 // Run with: pnpm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { newState, scoreCall, speakable, applyInterrupt } from "../src/lib/engine";
+import { newState, scoreCall, speakable, applyInterrupt, leakFilter } from "../src/lib/engine";
 import { rankFor } from "../src/lib/rank";
 import { SCENARIOS, getScenario } from "../src/lib/scenarios";
 
@@ -992,4 +992,21 @@ test("webhook with a non-form body is rejected, not a 500", async () => {
   const { readTwilioForm } = await import("../src/lib/twilio");
   const res = await readTwilioForm(new Request("https://x.test/api/voice", { method: "POST" }));
   assert.equal(res, null);
+});
+
+test("leaked model planning is never spoken", () => {
+  let said = "";
+  const f = leakFilter((t) => (said += t));
+  for (const c of "I'm scared... please hurry...Okay.We need to respond to dispatcher maybe. (Note: End)") f.push(c);
+  assert.equal(f.end(), said);
+  assert.equal(said, "I'm scared... please hurry...Okay.");
+});
+
+test("normal caller speech passes through unchanged", () => {
+  let said = "";
+  const f = leakFilter((t) => (said += t));
+  const line = "Oh god... we need help! She's not breathing. Please, 2.5 minutes is too long";
+  for (const c of line) f.push(c);
+  f.end();
+  assert.equal(said, line);
 });
