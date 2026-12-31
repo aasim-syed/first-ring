@@ -1,5 +1,7 @@
 // Live state for the dispatch board (polled ~1s).
+import { after } from "next/server";
 import { getCall, getTurns } from "@/lib/db";
+import { finalizeCall } from "@/lib/finalize";
 import { elapsedSec } from "@/lib/engine";
 import { publicScenario, scenarioOfRow } from "@/lib/scenarios";
 import { shownValue } from "@/lib/engine";
@@ -13,6 +15,11 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/calls/[id]">) {
   const s = scenarioOfRow(row);
   const st = row.state;
   const turns = await getTurns(id);
+  // A finished call with no report means scoring failed part-way: do it again.
+  const endedAt = row.ended_at ? new Date(row.ended_at).getTime() : Date.now();
+  if (row.status === "ended" && !row.debrief && st.turnCount > 0 && Date.now() - endedAt > 30_000) {
+    after(finalizeCall(id, true).then(() => undefined));
+  }
 
   return Response.json({
     id: row.id,

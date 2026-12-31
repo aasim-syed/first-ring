@@ -10,10 +10,10 @@ import { sendSms } from "./twilio";
 /**
  * Scores a finished call, stores the debrief and texts it to the trainee.
  * Safe to call multiple times (WS close, Connect action, status callback):
- * only the first caller does the work.
+ * only the first caller does the work. `repair` redoes a report that was never saved.
  */
-export async function finalizeCall(callId: string): Promise<Debrief | null> {
-  const row = await claimEnd(callId);
+export async function finalizeCall(callId: string, repair = false): Promise<Debrief | null> {
+  const row = repair ? await getCall(callId) : await claimEnd(callId);
   if (!row) return (await getCall(callId))?.debrief ?? null;
   if (!row.state || row.state.turnCount === 0) return null;
 
@@ -34,7 +34,7 @@ export async function finalizeCall(callId: string): Promise<Debrief | null> {
   const debrief: Debrief = { ...base, ...notes, badges, ...(streak ? { streak } : {}) };
   await saveDebrief(callId, debrief);
 
-  if (row.phone && !row.state.guardTriggered) {
+  if (!repair && row.phone && !row.state.guardTriggered) {
     const s = scenarioOfRow(row);
     await sendSms(
       row.phone,
