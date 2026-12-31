@@ -68,3 +68,16 @@ test("after Groq fails, an optional second provider answers", async () => {
     delete process.env.FALLBACK_LLM_URL;
   }
 });
+
+test("a retired model or rejected key still reaches the next one", async () => {
+  const { streamChat } = await import("../src/lib/groq");
+  const real = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (() => Promise.resolve(++calls === 1 ? new Response("model not found", { status: 404 }) : sse("ok"))) as typeof fetch;
+  try {
+    assert.equal(await streamChat([{ role: "user", content: "hi" }], () => {}), "ok");
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = real;
+  }
+});

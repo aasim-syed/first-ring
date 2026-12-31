@@ -5,7 +5,7 @@ export type ChatMessage = { role: "system" | "user" | "assistant"; content: stri
 const URL = "https://api.groq.com/openai/v1/chat/completions";
 
 // Groq's free tier rate-limits PER MODEL (~7k input tokens/min). When the
-// primary model is busy (429) or down (5xx), fall through to the next one.
+// primary model is busy, down, retired or refused, fall through to the next one.
 const FALLBACKS = ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
 type Target = { url: string; key: string; model: string; extra: Record<string, unknown> };
@@ -58,7 +58,6 @@ async function post(body: Record<string, unknown>, primary: string, signal?: Abo
     clearTimeout(timeout); // headers arrived; let the stream run
     if (res.ok) return res;
     lastErr = `Groq ${res.status} (${model}): ${await res.text().catch(() => "")}`;
-    if (res.status !== 429 && res.status < 500) break; // real error: don't mask it
     console.warn(`groq: ${model} returned ${res.status}, trying next model`);
   }
   throw new Error(lastErr);
