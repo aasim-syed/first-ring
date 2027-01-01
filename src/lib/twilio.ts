@@ -58,6 +58,22 @@ export async function placeCall(to: string, callId: string) {
   });
 }
 
+// Credit kept for people who dial the number (judges): below it, browser voice calls and outbound shifts pause.
+const RESERVE_USD = Number(process.env.RESERVE_USD || 10);
+let reserve: { at: number; reached: boolean } | null = null;
+
+export async function creditReserved(): Promise<boolean> {
+  if (reserve && Date.now() - reserve.at < 60_000) return reserve.reached;
+  try {
+    const { balance } = await client().api.v2010.accounts(env.twilioSid).balance.fetch();
+    reserve = { at: Date.now(), reached: Number(balance) < RESERVE_USD };
+  } catch (err) {
+    console.error("balance check failed", err);
+    return reserve?.reached ?? false; // a failed check must not take the app down
+  }
+  return reserve.reached;
+}
+
 export async function sendSms(to: string, body: string) {
   if (!env.sendSms) return;
   try {

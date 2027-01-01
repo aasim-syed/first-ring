@@ -4,7 +4,7 @@ import { newState } from "@/lib/engine";
 import { env } from "@/lib/env";
 import { randomScenarioId, scenarioOfRow } from "@/lib/scenarios";
 import { languageTwiml } from "@/lib/languages";
-import { readTwilioForm, signCallId, twiml, xmlEscape } from "@/lib/twilio";
+import { creditReserved, readTwilioForm, signCallId, twiml, xmlEscape } from "@/lib/twilio";
 
 // Keep this very short: nothing the trainee says is heard until the line connects after it, so a long intro
 // swallows their opening "911, what's the address of your emergency?" (measured: 0/6 registered at 4 s).
@@ -17,6 +17,11 @@ export async function POST(req: Request) {
   const url = new URL(req.url);
   // Phone calls pass callId in the URL; browser (Voice SDK) calls pass it as a custom param.
   let callId = url.searchParams.get("callId") || params.callId || null;
+
+  // A browser token stays valid for 10 minutes, so check again when it actually connects.
+  if (params.From?.startsWith("client:") && (await creditReserved())) {
+    return twiml(`<Say>Browser voice calls are paused. Please use a typed call.</Say><Hangup/>`);
+  }
 
   if (callId) {
     // Outbound shift call: row was created before dialing.

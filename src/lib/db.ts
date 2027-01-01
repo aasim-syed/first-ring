@@ -255,10 +255,10 @@ export async function shiftsToday(phone: string): Promise<number> {
   return rows[0]?.n ?? 0;
 }
 
-/** All calls started in the last 24 h: a global spend guard so a flood can't drain the Twilio balance. */
+/** Phone calls started in the last 24 h (spend guard). Browser calls are left out so they can't block the number. */
 export async function callsLast24h(): Promise<number> {
   const rows = (await sql()`
-    SELECT count(*)::int AS n FROM calls WHERE created_at > now() - interval '24 hours'`) as { n: number }[];
+    SELECT count(*)::int AS n FROM calls WHERE direction <> 'browser' AND created_at > now() - interval '24 hours'`) as { n: number }[];
   return rows[0]?.n ?? 0;
 }
 

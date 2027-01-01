@@ -106,7 +106,7 @@ Phone ⇄ Twilio number ── TwiML <Connect><ConversationRelay> ──► wss:
 - **Latency is visible:** the dispatch board and `/status` show the measured median and p95 time to the caller's first words, per turn. In the demo calls recorded Dec 21 2026 the median was 350 to 625 ms and p95 530 to 1170 ms.
 - **No dead air:** each model attempt has a first-byte timeout (`GROQ_TIMEOUT_MS`, default 4000) and falls through to the next model, including backup providers. If every model refuses, a scripted caller carries the call on.
 - **Optional second LLM provider:** set `FALLBACK_LLM_URL`, `FALLBACK_LLM_KEY` and `FALLBACK_LLM_MODEL` (any OpenAI-compatible endpoint) and it is tried after all Groq models fail.
-- **Spend guard:** past `DAILY_CALL_CAP` (default 400 per rolling 24 h; the live deployment is set to 60 to protect the trial credit) the number politely declines instead of draining the Twilio balance. Check the balance any time with `pnpm balance`.
+- **Spend guard:** past `DAILY_CALL_CAP` phone calls (default 400 per rolling 24 h; the live deployment is set to 60) the number politely declines. When the Twilio balance drops below `RESERVE_USD` (default $10), browser voice calls and outbound shifts pause so the remaining credit goes to people dialing in; typed calls keep working. Check the balance any time with `pnpm balance`.
 - **Tested:** `pnpm test` runs 79 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
 
 ## Safety

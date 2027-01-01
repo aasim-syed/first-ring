@@ -8,6 +8,7 @@ import { DAILY_DIFFICULTY, cleanPlayer, dailyKey, dailyScenarioId } from "@/lib/
 import { DIFFICULTIES, newCallbackState, newState } from "@/lib/engine";
 import { env } from "@/lib/env";
 import { SCENARIOS, randomScenarioId } from "@/lib/scenarios";
+import { creditReserved } from "@/lib/twilio";
 
 const Body = z.object({
   scenario: z.enum(SCENARIOS.map((s) => s.id) as [string, ...string[]]).optional(),
@@ -35,6 +36,11 @@ export async function POST(req: Request) {
   // Protect free-tier minutes / LLM quota from a burst of visitors.
   if ((await browserCallsLastMinute()) >= 4) {
     return Response.json({ error: "The lines are busy. Try again in a minute, dispatcher." }, { status: 429 });
+  }
+
+  // Typed calls cost no Twilio credit, so they stay open.
+  if (!parsed.data.text && (await creditReserved())) {
+    return Response.json({ error: "Browser voice calls are paused to save credit for phone callers. Typed calls still work." }, { status: 429 });
   }
 
   const daily = parsed.data.daily === true;
