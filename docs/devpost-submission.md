@@ -1,7 +1,5 @@
 ﻿# Devpost submission: copy/paste fields
 
-> Updated Dec 21, 2026. Still to do before submitting: paste the YouTube link (Video section), re-test the phone number and browser link on the final deploy, and only mention experimental features (ambience, talk-over, voice-aware panic, auto language) if you have tried them on a live call.
-
 ## Project name
 First Ring
 
@@ -63,9 +61,10 @@ While you talk, a **live dispatch board** fills in: transcript, a 3D city with t
 - **Free-tier limits:** per-model token limits led us to add transparent model fallback, and trial-account voice restrictions led us to add browser calling.
 
 ### Accomplishments we're proud of
-- Callers feel like people, not menus: they stumble, repeat themselves, and calm down when you're good at your job.
-- The panic model makes *how you talk* a game mechanic.
-- It's useful: the same loop could plug into real dispatcher training programs.
+- **A better call gets a better score.** 18 scripted calls with score bands committed before the first run: 17 of 18 landed in band on the first pass, and 27 of 29 valid calls over two passes. Good always beat partial, and partial beat poor. These are typed scripts, not speech, and no dispatcher has validated the scores ([details](https://github.com/aasim-syed/first-ring/blob/main/docs/scoring-test.md)).
+- **It keeps pace with a phone call.** In the demo calls recorded Dec 21 2026, the median time to the caller's first words was 350 to 625 ms.
+- **It stays on the line.** A failed model falls through to backups, then to a scripted caller. 79 automated tests, run in CI.
+- Callers feel like people, not menus: they stumble, repeat themselves, and calm down when you're good at your job. *How you talk* is the game mechanic.
 
 ### What we learned
 Reliable voice NPCs come from strict separation: deterministic state for facts and scoring, generative models only for performance.
@@ -133,4 +132,3 @@ No credentials needed. A silent replay is at /call/demo.
 LLM: Groq (OpenAI-compatible). Hosting: Vercel. DB: Neon Postgres.
 ```
 
-**How much did this hackathon help you develop new skills?** → pick the highest option you honestly feel.

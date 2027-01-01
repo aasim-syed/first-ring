@@ -49,6 +49,9 @@ When the call ends, an AI supervisor scores it against the scenario's ground tru
 
 ![Supervisor debrief with score breakdown and coaching tip](docs/screenshots/supervisor-debrief.png)
 
+## Does a better call get a better score?
+We wrote 18 scripted calls (6 callers, each handled well, partly and badly) and committed the expected score bands before the first run. **17 of 18 landed in band on the first pass, and 27 of 29 valid calls over two passes**; good always scored above partial, and partial above poor. These are typed scripts, not speech, and no dispatcher has validated the scores. Details and misses: [scoring test](docs/scoring-test.md).
+
 ## Why it matters
 The cost of getting this wrong is measurable: in the 2025 [Pulse of 9-1-1 survey](https://carbyne.com/resources/press/third-annual-pulse-of-9-1-1-report-finds-burnout-cyber-vulnerabilities-and-outdated-technology-threaten-emergency-service-readiness/) (NENA and Carbyne, 1,379 responses), 22% of new hires failed to complete training. A [Portland City Auditor report](https://www.portland.gov/auditor/audit-services/news/2026/6/24/emergency-communications-has-dramatically-improved-911) (June 2026) found that about 46% of dispatcher trainees resigned or were terminated between July 2022 and December 2025, and that 18 months of training costs about $137,000 per trainee in wages and benefits. These figures describe the problem; they do not show that First Ring reduces it.
 
