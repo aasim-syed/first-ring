@@ -343,19 +343,34 @@ export function speakable(t: string): string {
 // Some models occasionally speak their own planning ("We need to respond to the dispatcher...").
 const LEAK = /\bwe (need|have|should|must) to (respond|reply|stay|answer|ask|output|continue|keep)\b|\bwe should (respond|reply|stay|answer)\b|\bstay(ing)? in character\b|\(\s*note\b|\bthe (user|assistant) (says|said|asks|asked|is|wants)\b/i;
 
-/** Passes speech through one sentence at a time and drops everything from the first leaked sentence on. */
+/** A sentence that says again what this reply already said. Short cries ("Please! Please!") are real panic and stay. */
+function isRepeat(words: string, said: string[]): boolean {
+  if (words.split(" ").length < 3) return false;
+  return said.some((prev) => `${prev} `.startsWith(`${words} `));
+}
+
+/**
+ * Passes speech through one sentence at a time, skips sentences the reply has already said,
+ * and drops everything from the first leaked sentence on.
+ */
 export function leakFilter(emit: (t: string) => void) {
   let buf = "";
   let spoken = "";
   let leaked = false;
+  const said: string[] = [];
   const say = (part: string) => {
     if (leaked || !part) return;
     if (LEAK.test(part)) {
       leaked = true;
       return;
     }
-    spoken += part;
-    emit(part);
+    const words = part.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
+    if (isRepeat(words, said)) return;
+    if (words) said.push(words);
+    // Some models glue sentences together ("breathing.She's"); give TTS and the transcript the space.
+    const out = /(?<![.…])[.!?]$/.test(spoken) && /^\p{Lu}/u.test(part) ? ` ${part}` : part;
+    spoken += out;
+    emit(out);
   };
   return {
     push(t: string) {

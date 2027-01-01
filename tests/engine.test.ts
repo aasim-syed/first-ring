@@ -1010,3 +1010,24 @@ test("normal caller speech passes through unchanged", () => {
   f.end();
   assert.equal(said, line);
 });
+
+const filtered = (chunks: string[]) => {
+  let heard = "";
+  const f = leakFilter((t) => (heard += t));
+  chunks.forEach((c) => f.push(c));
+  assert.equal(f.end(), heard);
+  return heard;
+};
+
+test("a reply that says the same sentence again is only spoken once", () => {
+  assert.equal(
+    filtered(["She's gasping, not breathing normally.", "She's gasping, not breathing.", "She's gasping, not breathing."]),
+    "She's gasping, not breathing normally.",
+  );
+  assert.equal(filtered(["Thank you, yes. I'm staying on line.", "Got it. I'm staying on line."]), "Thank you, yes. I'm staying on line. Got it.");
+});
+
+test("short panicked repeats and different sentences are kept", () => {
+  assert.equal(filtered(["Please! Please! Help her."]), "Please! Please! Help her.");
+  assert.equal(filtered(["She's not awake. She's not breathing."]), "She's not awake. She's not breathing.");
+});
