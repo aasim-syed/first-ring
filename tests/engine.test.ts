@@ -1031,3 +1031,9 @@ test("short panicked repeats and different sentences are kept", () => {
   assert.equal(filtered(["Please! Please! Help her."]), "Please! Please! Help her.");
   assert.equal(filtered(["She's not awake. She's not breathing."]), "She's not awake. She's not breathing.");
 });
+
+test("the caller never coaches the dispatcher, but can still say what they are doing", () => {
+  assert.equal(filtered(["Okay, start compressions, hard and fast.", "Keep going, 30 compressions, then check breathing."]), "");
+  assert.equal(filtered(["Okay... I'm pushing. Keep pushing? Help is coming, right?"]), "Okay... I'm pushing. Keep pushing? Help is coming, right?");
+  assert.equal(filtered(["Please help me!", " Stay on the line."]), "Please help me!");
+});

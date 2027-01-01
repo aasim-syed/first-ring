@@ -311,6 +311,7 @@ function buildMessages(s: Scenario, state: CallState, plan: TurnPlan): ChatMessa
       ? [`- The dispatcher is speaking ${getLang(state.lang).name}. Reply ONLY in natural spoken ${getLang(state.lang).name}, with the same panic and rules as always.`]
       : []),
     "- Never say you are an AI or that this is a simulation. Stay fully in character.",
+    "- You are the CALLER, not the dispatcher. Never give first-aid or safety instructions and never tell the other person what to do. Only ask for help, answer, and say what YOU are doing.",
     "- Only state facts listed below. NEVER say any street name, house number, place or detail that is not written below. If asked something not listed, say you don't know or aren't sure.",
     "- NEVER claim something is absent or fine unless it is listed below. Do not say 'no fuel smell', 'nobody is hurt', 'no fire', 'everything is okay' or similar. You have not checked, so say you haven't looked or you're not sure. Do not summarize or 'confirm' facts the dispatcher has not asked about.",
     `- Current emotional state (panic ${state.panic}/100): ${panicStyle(state.panic)}`,
@@ -343,6 +344,9 @@ export function speakable(t: string): string {
 // Some models occasionally speak their own planning ("We need to respond to the dispatcher...").
 const LEAK = /\bwe (need|have|should|must) to (respond|reply|stay|answer|ask|output|continue|keep)\b|\bwe should (respond|reply|stay|answer)\b|\bstay(ing)? in character\b|\(\s*note\b|\bthe (user|assistant) (says|said|asks|asked|is|wants)\b/i;
 
+// Smaller models sometimes swap roles and coach ("Okay, start compressions"). A caller asks or reports; these are orders.
+const COACHING = /^\W*(?:(?:okay|ok|alright|now|then|and|so)\W+)*(?:start (?:the )?(?:chest )?(?:compressions|cpr)|keep (?:going|pushing|pressing|compressing)|(?:then )?check (?:her|his|their|the) |clear (?:it|her|his|their)|stay (?:with (?:her|him|them)|where you are|on the line)|lay (?:her|him|them) |push (?:hard|down))/i;
+
 /** A sentence that says again what this reply already said. Short cries ("Please! Please!") are real panic and stay. */
 function isRepeat(words: string, said: string[]): boolean {
   if (words.split(" ").length < 3) return false;
@@ -366,6 +370,7 @@ export function leakFilter(emit: (t: string) => void) {
     }
     const words = part.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/\s+/g, " ").trim();
     if (isRepeat(words, said)) return;
+    if (COACHING.test(part) && !part.trim().endsWith("?")) return;
     if (words) said.push(words);
     // Some models glue sentences together ("breathing.She's"); give TTS and the transcript the space.
     const out = /(?<![.…])[.!?]$/.test(spoken) && /^\p{Lu}/u.test(part) ? ` ${part}` : part;
