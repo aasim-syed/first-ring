@@ -19,6 +19,8 @@ Track 2: The Voice-First NPC
 Emergency dispatch centers are chronically short-staffed, and training a new dispatcher means pulling experienced dispatchers off live phones to role-play panicked callers. Sim911 (AAAI 2025) found 9 of 10 respondents rated an LLM-simulated caller on par with or better than human role-play. But the phone is where the real job happens, so we wanted the training to happen on a real call too.
 
 ### Why it matters, and how we'd measure it
+The cost of getting this wrong is measurable: in the 2025 [Pulse of 9-1-1 survey](https://carbyne.com/resources/press/third-annual-pulse-of-9-1-1-report-finds-burnout-cyber-vulnerabilities-and-outdated-technology-threaten-emergency-service-readiness/) (NENA and Carbyne, 1,379 responses), 22% of new hires failed to complete training. A [Portland City Auditor report](https://www.portland.gov/auditor/audit-services/news/2026/6/24/emergency-communications-has-dramatically-improved-911) (June 2026) found that about 46% of dispatcher trainees resigned or were terminated between July 2022 and December 2025, and that 18 months of training costs about $137,000 per trainee in wages and benefits. These figures describe the problem; they do not show that First Ring reduces it.
+
 **The gap:** dispatcher training leans on experienced staff role-playing callers, which is labor-intensive and time-consuming, and, as the Sim911 authors note, often neglects the needs of underserved communities.
 
 **Evidence this approach works:** Sim911 (AAAI 2025), an LLM-powered text simulation piloted at Nashville's emergency communications department, was used for 26.55 hours across 4 training classes. 9 of 10 respondents (trainees, dispatchers and training officers) rated it on par with or better than human-led training. That is a small, self-reported sample. First Ring adds what it lacks: a real phone call, a caller whose panic reacts to your tone, and a scored debrief.
@@ -82,7 +84,7 @@ twilio, conversationrelay, twilio-voice-sdk, groq, nextjs, vercel, neon, postgre
 - Phone number for judges: +1 (656) 259-8412
 
 ## Video
-https://youtu.be/ZCKnR8xF8b8  (2:51, live call from the first seconds; real phone footage of the call coming in; calm vs rushed dispatcher on the same caller; dispatcher voice is synthetic TTS, labelled on screen)
+https://youtu.be/pgtOzZJO5p0  (2:58, live call from the first seconds; real phone footage of the call coming in; calm vs rushed dispatcher on the same caller; dispatcher voice is synthetic TTS, labelled on screen)
 
 ---
 

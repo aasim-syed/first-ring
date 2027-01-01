@@ -10,7 +10,7 @@ Your phone rings. On the line is an AI caller in crisis, and you are the dispatc
 > ⚠️ Training simulation only. Not connected to any emergency service.
 
 ## Try it in 30 seconds
-- 🎬 **Demo video (2:51):** <https://youtu.be/ZCKnR8xF8b8>. Two real calls to the live app on Twilio (plus real phone footage of the call coming in): a calm dispatcher takes the caller's panic from 85 to 0, a rushed one drives it to 100. The dispatcher voice in it is synthetic (TTS), labelled on screen.
+- 🎬 **Demo video (2:58):** <https://youtu.be/pgtOzZJO5p0>. Two real calls to the live app on Twilio (plus real phone footage of the call coming in): a calm dispatcher takes the caller's panic from 85 to 0, a rushed one drives it to 100. The dispatcher voice in it is synthetic (TTS), labelled on screen.
 - 📞 **Call +1 (656) 259-8412** and answer as the 911 dispatcher, or
 - 🌐 **Take the call in your browser** (no phone, any country, no login): <https://first-ring-theta.vercel.app/practice>
 - 🧑‍⚖️ **Judges:** a 90-second test guide that maps each criterion to where you can see it: <https://first-ring-theta.vercel.app/judges>
@@ -25,7 +25,7 @@ Your phone rings. On the line is an AI caller in crisis, and you are the dispatc
 | Design | Stay silent for 10 seconds, or ask several things at once. The caller reacts in character. | [`/practice`](https://first-ring-theta.vercel.app/practice) |
 | Potential impact | A team dashboard shows each trainee's weakest skill; trainers write scenarios in plain English. No dispatcher pilot yet. | [`/trainer`](https://first-ring-theta.vercel.app/trainer), [Why it matters](#why-it-matters) |
 | Innovation | Rush the caller, then stay calm. Panic follows how you speak, and facts unlock only when you ask. | [`/practice`](https://first-ring-theta.vercel.app/practice) |
-| Presentation | Video of calls to the live app, or a silent replay with no microphone. | [Video](https://youtu.be/ZCKnR8xF8b8), [`/call/demo`](https://first-ring-theta.vercel.app/call/demo) |
+| Presentation | Video of calls to the live app, or a silent replay with no microphone. | [Video](https://youtu.be/pgtOzZJO5p0), [`/call/demo`](https://first-ring-theta.vercel.app/call/demo) |
 
 ## The callers
 | Caller | Situation | What makes it hard |
@@ -50,6 +50,8 @@ When the call ends, an AI supervisor scores it against the scenario's ground tru
 ![Supervisor debrief with score breakdown and coaching tip](docs/screenshots/supervisor-debrief.png)
 
 ## Why it matters
+The cost of getting this wrong is measurable: in the 2025 [Pulse of 9-1-1 survey](https://carbyne.com/resources/press/third-annual-pulse-of-9-1-1-report-finds-burnout-cyber-vulnerabilities-and-outdated-technology-threaten-emergency-service-readiness/) (NENA and Carbyne, 1,379 responses), 22% of new hires failed to complete training. A [Portland City Auditor report](https://www.portland.gov/auditor/audit-services/news/2026/6/24/emergency-communications-has-dramatically-improved-911) (June 2026) found that about 46% of dispatcher trainees resigned or were terminated between July 2022 and December 2025, and that 18 months of training costs about $137,000 per trainee in wages and benefits. These figures describe the problem; they do not show that First Ring reduces it.
+
 Dispatcher training leans on experienced staff role-playing callers. Sim911 (AAAI 2025, Nashville pilot: 26.55 hours across 4 training classes) found 9 of 10 respondents rated an LLM-simulated caller on par with or better than human-led training; a small, self-reported sample. First Ring adds a real phone call, panic that reacts to how you speak, and a scored debrief with a per-trainee trend. We have **not** piloted it with real dispatchers yet, so we make no claims about learning outcomes; a four-week one-class pilot plan is in `docs/devpost-submission.md`.
 
 ## How it works
@@ -99,10 +101,10 @@ Phone ⇄ Twilio number ── TwiML <Connect><ConversationRelay> ──► wss:
 
 ## Reliability
 - **Latency is visible:** the dispatch board and `/status` show the measured median and p95 time to the caller's first words, per turn. In the demo calls recorded Dec 21 2026 the median was 350 to 625 ms and p95 530 to 1170 ms.
-- **No dead air:** each model attempt has a first-byte timeout (`GROQ_TIMEOUT_MS`, default 4000) and falls through to the next of three Groq models. If all fail, the caller says *"Sorry... the line is breaking up... can you say that again?"* and the call continues.
+- **No dead air:** each model attempt has a first-byte timeout (`GROQ_TIMEOUT_MS`, default 4000) and falls through to the next model, including backup providers. If every model refuses, a scripted caller carries the call on.
 - **Optional second LLM provider:** set `FALLBACK_LLM_URL`, `FALLBACK_LLM_KEY` and `FALLBACK_LLM_MODEL` (any OpenAI-compatible endpoint) and it is tried after all Groq models fail.
 - **Spend guard:** past `DAILY_CALL_CAP` (default 400 per rolling 24 h; the live deployment is set to 60 to protect the trial credit) the number politely declines instead of draining the Twilio balance. Check the balance any time with `pnpm balance`.
-- **Tested:** `pnpm test` runs 70 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
+- **Tested:** `pnpm test` runs 76 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
 
 ## Safety
 - Every call opens with a spoken training-simulation disclaimer.
@@ -128,7 +130,7 @@ cp .env.example .env.local      # fill in keys (see comments inside)
 pnpm db:migrate                 # create tables in Neon (safe to re-run)
 pnpm check                      # verifies Groq, Neon, Twilio
 pnpm dev                        # http://localhost:3000  (try /call/demo)
-pnpm test                       # 70 tests
+pnpm test                       # 76 tests
 ```
 
 Run `pnpm db:migrate` **before** deploying a version that adds tables or columns.
