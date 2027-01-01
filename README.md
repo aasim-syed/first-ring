@@ -10,7 +10,7 @@ Your phone rings. On the line is an AI caller in crisis, and you are the dispatc
 > ⚠️ Training simulation only. Not connected to any emergency service.
 
 ## Try it in 30 seconds
-- 🎬 **Demo video (2:58):** <https://youtu.be/pgtOzZJO5p0>. Two real calls to the live app on Twilio (plus real phone footage of the call coming in): a calm dispatcher takes the caller's panic from 85 to 0, a rushed one drives it to 100. The dispatcher voice in it is synthetic (TTS), labelled on screen.
+- 🎬 **Demo video (2:58):** <https://youtu.be/GSynQrQEWic>. Two real calls to the live app on Twilio (plus real phone footage of the call coming in): a calm dispatcher takes the caller's panic from 85 to 0, a rushed one drives it to 100. The dispatcher voice in it is synthetic (TTS), labelled on screen.
 - 📞 **Call +1 (656) 259-8412** and answer as the 911 dispatcher, or
 - 🌐 **Take the call in your browser** (no phone, any country, no login): <https://first-ring-theta.vercel.app/practice>
 - 🧑‍⚖️ **Judges:** a 90-second test guide that maps each criterion to where you can see it: <https://first-ring-theta.vercel.app/judges>
@@ -25,7 +25,7 @@ Your phone rings. On the line is an AI caller in crisis, and you are the dispatc
 | Design | Stay silent for 10 seconds, or ask several things at once. The caller reacts in character. | [`/practice`](https://first-ring-theta.vercel.app/practice) |
 | Potential impact | A team dashboard shows each trainee's weakest skill; trainers write scenarios in plain English. No dispatcher pilot yet. | [`/trainer`](https://first-ring-theta.vercel.app/trainer), [Why it matters](#why-it-matters) |
 | Innovation | Rush the caller, then stay calm. Panic follows how you speak, and facts unlock only when you ask. | [`/practice`](https://first-ring-theta.vercel.app/practice) |
-| Presentation | Video of calls to the live app, or a silent replay with no microphone. | [Video](https://youtu.be/pgtOzZJO5p0), [`/call/demo`](https://first-ring-theta.vercel.app/call/demo) |
+| Presentation | Video of calls to the live app, or a silent replay with no microphone. | [Video](https://youtu.be/GSynQrQEWic), [`/call/demo`](https://first-ring-theta.vercel.app/call/demo) |
 
 ## The callers
 | Caller | Situation | What makes it hard |
@@ -104,7 +104,7 @@ Phone ⇄ Twilio number ── TwiML <Connect><ConversationRelay> ──► wss:
 - **No dead air:** each model attempt has a first-byte timeout (`GROQ_TIMEOUT_MS`, default 4000) and falls through to the next model, including backup providers. If every model refuses, a scripted caller carries the call on.
 - **Optional second LLM provider:** set `FALLBACK_LLM_URL`, `FALLBACK_LLM_KEY` and `FALLBACK_LLM_MODEL` (any OpenAI-compatible endpoint) and it is tried after all Groq models fail.
 - **Spend guard:** past `DAILY_CALL_CAP` (default 400 per rolling 24 h; the live deployment is set to 60 to protect the trial credit) the number politely declines instead of draining the Twilio balance. Check the balance any time with `pnpm balance`.
-- **Tested:** `pnpm test` runs 76 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
+- **Tested:** `pnpm test` runs 79 tests on the scoring, turn rules, difficulty levels, scenarios, replay, safety net, outage fallback and signatures. CI runs them with lint and typecheck.
 
 ## Safety
 - Every call opens with a spoken training-simulation disclaimer.
@@ -130,7 +130,7 @@ cp .env.example .env.local      # fill in keys (see comments inside)
 pnpm db:migrate                 # create tables in Neon (safe to re-run)
 pnpm check                      # verifies Groq, Neon, Twilio
 pnpm dev                        # http://localhost:3000  (try /call/demo)
-pnpm test                       # 76 tests
+pnpm test                       # 79 tests
 ```
 
 Run `pnpm db:migrate` **before** deploying a version that adds tables or columns.
